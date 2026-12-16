@@ -1,6 +1,10 @@
-import { Transform } from 'class-transformer';
-import { IsArray, IsEnum, IsOptional, IsString } from 'class-validator';
-import { Types } from 'mongoose';
+import {
+  IsArray,
+  IsEnum,
+  IsMongoId,
+  IsOptional,
+  IsString,
+} from 'class-validator';
 
 import { InterestEnum } from '@/Shared/Infrastructure/Common/Enum/Interest.enum';
 import { LanguagesEnum } from '@/Shared/Infrastructure/Common/Enum/Languages.enum';
@@ -8,52 +12,52 @@ import { LanguagesEnum } from '@/Shared/Infrastructure/Common/Enum/Languages.enu
 export class UpdateProfileDto {
   @IsOptional()
   @IsString()
-  names: string;
+  names?: string;
 
   @IsOptional()
   @IsString()
-  lastNames: string;
+  lastNames?: string;
 
   @IsOptional()
   @IsString()
-  zipCode: string;
+  zipCode?: string;
 
   @IsOptional()
   @IsString()
-  email: string;
+  email?: string;
 
   @IsOptional()
   @IsString()
-  phoneNumber: string;
+  phoneNumber?: string;
 
   @IsOptional()
   @IsString()
-  picture: string;
+  picture?: string;
 
   @IsOptional()
   @IsString()
-  dateOfBirth: string;
+  dateOfBirth?: string;
 
   @IsOptional()
-  @Transform(({ value }) => new Types.ObjectId(value))
-  nationality: Types.ObjectId;
-
-  @IsOptional()
-  @IsString()
-  jobTitle: string;
+  @IsMongoId()
+  nationality?: string;
 
   @IsOptional()
   @IsString()
-  hobbies: string;
+  jobTitle?: string;
+
+  @IsOptional()
+  @IsString()
+  hobbies?: string;
 
   @IsOptional()
   @IsEnum(LanguagesEnum, { each: true })
   @IsArray()
-  languages: LanguagesEnum;
+  languages?: LanguagesEnum[];
 
   @IsOptional()
   @IsString()
-  aboutMe: string;
+  aboutMe?: string;
 
   @IsOptional()
   @IsArray()
@@ -62,13 +66,13 @@ export class UpdateProfileDto {
 
   @IsOptional()
   @IsString()
-  funFact: string;
+  funFact?: string;
 
   @IsOptional()
   @IsString()
-  favoriteFoods: string;
+  favoriteFoods?: string;
 
   @IsOptional()
   @IsString()
-  medicalConsiderations: string;
+  medicalConsiderations?: string;
 }

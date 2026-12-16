@@ -5,7 +5,7 @@ import { Model, Types } from 'mongoose';
 import { CreditsDocument } from '@/Shared/Domain/Schemas/Credits.schema';
 import { PackagesDocument } from '@/modules/packages/infrastructure/persistence/packages.schema';
 import { SubscriptionsDocument } from '@/Shared/Domain/Schemas/Subscriptions.schema';
-import { UserDocument } from '@/Shared/Domain/Schemas/User.schema';
+import { UserDocument } from '@/modules/users/infrastructure/persistence/user.schema';
 import { CoinTypesEnum } from '@/Shared/Infrastructure/Common/Enum/CoinTypes.enum';
 import { CreditProvideEnum } from '@/Shared/Infrastructure/Common/Enum/CreditProvide.enum';
 

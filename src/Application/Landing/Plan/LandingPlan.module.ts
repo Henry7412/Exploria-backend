@@ -4,7 +4,7 @@ import { BackOfficeCreditsModule } from '@/Application/BackOffice/Credits/BackOf
 import { PlanModule } from '@/Application/BackOffice/Plan/Plan.module';
 import { SubscriptionsStrategy } from '@/Application/BackOffice/Plan/Strategies/Subscriptions.strategy';
 import { SubscriptionsModule } from '@/Application/BackOffice/Subscriptions/Subscriptions.module';
-import { UserModule } from '@/Application/Common/User/User.module';
+import { UsersModule } from '@/modules/users/users.module';
 import { NotificationsModule } from '@/modules/notifications/notifications.module';
 import { CreditsModule } from '@/Application/Landing/Credits/Credits.module';
 import { GetLandingPlansUseCase } from '@/Application/Landing/Plan/Application/Get/GetLandingPlans.useCase';
@@ -15,7 +15,7 @@ import { LandingPlanService } from '@/Application/Landing/Plan/Infrastructure/Se
 
 @Module({
   imports: [
-    UserModule,
+    UsersModule,
     PlanModule,
     SubscriptionsModule,
     BackOfficeCreditsModule,

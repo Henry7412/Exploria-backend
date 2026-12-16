@@ -9,7 +9,7 @@ import { Model, Types } from 'mongoose';
 import { Observable, of } from 'rxjs';
 
 import { CreditsDocument } from '@/Shared/Domain/Schemas/Credits.schema';
-import { UserDocument } from '@/Shared/Domain/Schemas/User.schema';
+import { UserDocument } from '@/modules/users/infrastructure/persistence/user.schema';
 import { ChatBotRepository } from '@/Application/Landing/ChatBot/Infrastructure/Repositories/ChatBot.repository';
 import { SystemMessageEnum } from '@/Shared/Infrastructure/Common/Enum/SystemMessage.enum';
 

@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, Inject, Injectable } from '@nestjs/common';
 import { I18nService } from 'nestjs-i18n';
 
 import { BackOfficeCreditsRepository } from '@/Application/BackOffice/Credits/Infrastructure/Repositories/BackOfficeCredits.repository';
@@ -6,7 +6,10 @@ import { PlanRepository } from '@/Application/BackOffice/Plan/Infrastructure/Rep
 import { SubscriptionsStrategy } from '@/Application/BackOffice/Plan/Strategies/Subscriptions.strategy';
 import { SubscriptionsRepository } from '@/Application/BackOffice/Subscriptions/Infrastructure/Repositories/Subscriptions.repository';
 import { calculateEndDate } from '@/Application/BackOffice/Subscriptions/Infrastructure/Strategy/Subscription.strategy';
-import { UserRepository } from '@/Application/Common/User/Infrastructure/Repositories/User.repository';
+import {
+  USERS_REPOSITORY,
+  UsersRepositoryPort,
+} from '@/modules/users/domain/ports/usersRepository.port';
 import { SubscriptionIdDto } from '@/Application/Landing/Plan/Infrastructure/Dto/SubscriptionId.Dto';
 import { AuthDto } from '@/Shared/Infrastructure/Common/Dto/Auth.dto';
 import { CoinTypesEnum } from '@/Shared/Infrastructure/Common/Enum/CoinTypes.enum';
@@ -23,7 +26,8 @@ export class LandingPlanService {
     private readonly i18n: I18nService,
     private readonly planRepository: PlanRepository,
     private readonly subscriptionsRepository: SubscriptionsRepository,
-    private readonly userRepository: UserRepository,
+    @Inject(USERS_REPOSITORY)
+    private readonly userRepository: UsersRepositoryPort,
     private readonly backOfficeCreditsRepository: BackOfficeCreditsRepository,
     private readonly subscriptionStrategy: SubscriptionsStrategy,
   ) {}
@@ -107,8 +111,8 @@ export class LandingPlanService {
       orderCode,
     });
 
-    await this.userRepository.update(userId, {
-      subscriptionId: subscription._id,
+    await this.userRepository.assignPlan(String(userId), {
+      subscriptionId: String(subscription._id),
     });
 
     if (creditsToAdd > 0) {

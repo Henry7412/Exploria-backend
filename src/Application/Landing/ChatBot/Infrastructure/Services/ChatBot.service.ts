@@ -1,13 +1,17 @@
 import {
   BadRequestException,
   ForbiddenException,
+  Inject,
   Injectable,
   NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
 import { AuthDto } from '@/Shared/Infrastructure/Common/Dto/Auth.dto';
 import { StoreChatDto } from '@/Application/Landing/ChatBot/Infrastructure/Dto/StoreChatBot.dto';
-import { UserRepository } from '@/Application/Common/User/Infrastructure/Repositories/User.repository';
+import {
+  USERS_REPOSITORY,
+  UsersRepositoryPort,
+} from '@/modules/users/domain/ports/usersRepository.port';
 import { I18nService } from 'nestjs-i18n';
 import {
   ChatPreferences,
@@ -49,7 +53,8 @@ export class ChatBotService {
     private readonly chatBotRepository: ChatBotRepository,
     private readonly geminiService: GeminiService,
     private readonly perspectiveService: PerspectiveService,
-    private readonly userRepository: UserRepository,
+    @Inject(USERS_REPOSITORY)
+    private readonly userRepository: UsersRepositoryPort,
     private readonly creditsRepository: CreditsRepository,
     private readonly i18n: I18nService,
     private readonly ragQueryUseCase: RagQueryUseCase,
@@ -186,23 +191,15 @@ export class ChatBotService {
     }
 
     if (user === true && authDto?._id) {
-      const userDocument = await this.userRepository.findById(authDto._id);
-      if (!userDocument) {
+      const updated = await this.userRepository.updateChatPreferences(
+        String(authDto._id),
+        { perspectives, voiceTones },
+      );
+      if (!updated) {
         throw new NotFoundException(
           messageI18n(this.i18n, 'validation.user_not_found'),
         );
       }
-
-      let update = false;
-      if (typeof perspectives !== 'undefined') {
-        userDocument.perspectives = perspectives;
-        update = true;
-      }
-      if (typeof voiceTones !== 'undefined') {
-        userDocument.voiceTones = voiceTones;
-        update = true;
-      }
-      if (update) await userDocument.save();
     } else {
       if (typeof funFact !== 'undefined') chat.funFact = funFact;
       if (typeof jobTitle !== 'undefined') chat.jobTitle = jobTitle;

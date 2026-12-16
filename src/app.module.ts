@@ -7,7 +7,7 @@ import { RedisConfigMain } from '@/Shared/Infrastructure/Config/Redis/RedisConfi
 import { I18nConfigMain } from '@/Shared/Infrastructure/Common/Language/I18nConfig.main';
 import { MongoConfigMain } from '@/Shared/Infrastructure/Config/Mongo/MongoConfig.main';
 import { RouterModule } from '@/Shared/Infrastructure/Route/Router.module';
-import { UserModule } from '@/Application/Common/User/User.module';
+import { UsersModule } from '@/modules/users/users.module';
 import { ChatBotModule } from '@/Application/Landing/ChatBot/ChatBot.module';
 import { CreditsModule } from '@/Application/Landing/Credits/Credits.module';
 import { BackOfficeCreditsModule } from '@/Application/BackOffice/Credits/BackOfficeCredits.module';
@@ -31,7 +31,7 @@ import { HealthController } from '@/Shared/Infrastructure/Health/Health.controll
     RedisConfigMain,
     I18nConfigMain,
     RouterModule,
-    UserModule,
+    UsersModule,
     ChatBotModule,
     CreditsModule,
     BackOfficeCreditsModule,

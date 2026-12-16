@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { Model, Types } from 'mongoose';
 import { InjectModel } from '@nestjs/mongoose';
-import { UserDocument } from '@/Shared/Domain/Schemas/User.schema';
+import { UserDocument } from '@/modules/users/infrastructure/persistence/user.schema';
 import { ChatDocument } from '@/Shared/Domain/Schemas/Chat.schema';
 import { AuthDto } from '@/Shared/Infrastructure/Common/Dto/Auth.dto';
 import { StoreChatDto } from '@/Application/Landing/ChatBot/Infrastructure/Dto/StoreChatBot.dto';

@@ -4,10 +4,10 @@ import { MongooseModule } from '@nestjs/mongoose';
 import { ChatBotService } from '@/Application/Landing/ChatBot/Infrastructure/Services/ChatBot.service';
 import { ChatBotRepository } from '@/Application/Landing/ChatBot/Infrastructure/Repositories/ChatBot.repository';
 import { StoreChatBotController } from '@/Application/Landing/ChatBot/Infrastructure/Controllers/StoreChatBot.controller';
-import { UserModule } from '@/Application/Common/User/User.module';
+import { UsersModule } from '@/modules/users/users.module';
 import { CreditsSchema } from '@/Shared/Domain/Schemas/Credits.schema';
 import { SubscriptionsSchema } from '@/Shared/Domain/Schemas/Subscriptions.schema';
-import { UserSchema } from '@/Shared/Domain/Schemas/User.schema';
+import { UserSchema } from '@/modules/users/infrastructure/persistence/user.schema';
 import { ChatSchema } from '@/Shared/Domain/Schemas/Chat.schema';
 import { StoreChatBotUseCase } from '@/Application/Landing/ChatBot/Application/Post/StoreChatBot.useCase';
 import { MessageSchema } from '@/Shared/Domain/Schemas/Message.schema';
@@ -55,7 +55,7 @@ import { ChatMetricSchema } from '@/Shared/Domain/Schemas/ChatMetrics.schema';
     // BullModule.registerQueue({ name: 'FileMessageJob' }),
     GeminiModule,
     CreditsModule,
-    UserModule,
+    UsersModule,
     RagModule,
     RedisConfigMain,
   ],

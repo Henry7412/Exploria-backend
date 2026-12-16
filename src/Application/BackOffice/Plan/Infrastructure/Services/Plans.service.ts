@@ -1,11 +1,14 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, Inject, Injectable } from '@nestjs/common';
 import { UnauthorizedException } from '@nestjs/common/exceptions/unauthorized.exception';
 import { I18nService } from 'nestjs-i18n';
 
 import { PlanDto } from '@/Application/BackOffice/Plan/Infrastructure/Dto/Plan.dto';
 import { PlanTypeDto } from '@/Application/BackOffice/Plan/Infrastructure/Dto/PlanType.dto';
 import { PlanRepository } from '@/Application/BackOffice/Plan/Infrastructure/Repositories/Plan.repository';
-import { UserRepository } from '@/Application/Common/User/Infrastructure/Repositories/User.repository';
+import {
+  USERS_REPOSITORY,
+  UsersRepositoryPort,
+} from '@/modules/users/domain/ports/usersRepository.port';
 import { AuthDto } from '@/Shared/Infrastructure/Common/Dto/Auth.dto';
 import { NotificationTypesEnum } from '@/Shared/Infrastructure/Common/Enum/NotificationTypes.enum';
 import { PaymentStatusEnum } from '@/Shared/Infrastructure/Common/Enum/PaymentStatus.enum';
@@ -21,7 +24,8 @@ export class PlansService {
     private readonly subscriptionsRepository: SubscriptionsRepository,
     private readonly i18n: I18nService,
     private readonly subscriptionStrategy: SubscriptionsStrategy,
-    private readonly userRepository: UserRepository,
+    @Inject(USERS_REPOSITORY)
+    private readonly userRepository: UsersRepositoryPort,
   ) {}
 
   async listUsersPlan(
@@ -113,11 +117,10 @@ export class PlansService {
       );
     }
 
-    await this.userRepository.assignSubscriptionAndPlanToUser(
-      subscription.userId,
-      subscription._id,
-      plan._id,
-    );
+    await this.userRepository.assignPlan(String(subscription.userId), {
+      subscriptionId: String(subscription._id),
+      planId: String(plan._id),
+    });
 
     await this.subscriptionStrategy.notifyUserSubscription(
       authDto,

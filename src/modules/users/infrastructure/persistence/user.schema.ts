@@ -4,7 +4,6 @@ import { InterestEnum } from '@/Shared/Infrastructure/Common/Enum/Interest.enum'
 import { LanguagesEnum } from '@/Shared/Infrastructure/Common/Enum/Languages.enum';
 import { ProfessionalViewEnum } from '@/Shared/Infrastructure/Common/Enum/ProfessionalView.enum';
 import { VoiceToneEnum } from '@/Shared/Infrastructure/Common/Enum/VoiceTone.enum';
-import { PlanSubscriptionEnum } from '@/Shared/Infrastructure/Common/Enum/PlanSubscription.enum';
 
 export type User = HydratedDocument<UserDocument>;
 

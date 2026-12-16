@@ -70,6 +70,27 @@ export class EnvironmentVariables {
   @IsString()
   GOOGLE_APPLICATION_CREDENTIALS?: string;
 
+  // AWS S3
+  @IsOptional()
+  @IsString()
+  AWS_S3_REGION?: string;
+
+  @IsOptional()
+  @IsString()
+  AWS_S3_KEY?: string;
+
+  @IsOptional()
+  @IsString()
+  AWS_S3_SECRET?: string;
+
+  @IsOptional()
+  @IsString()
+  AWS_S3_RESOURCE_BUCKET?: string;
+
+  @IsOptional()
+  @IsString()
+  AWS_S3_URL?: string;
+
   @IsOptional()
   @Type(() => Number)
   @IsInt()

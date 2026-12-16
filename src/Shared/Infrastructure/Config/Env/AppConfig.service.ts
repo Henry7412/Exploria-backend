@@ -43,6 +43,16 @@ export class AppConfigService {
     };
   }
 
+  get awsS3() {
+    return {
+      region: this.config.get('AWS_S3_REGION', { infer: true }),
+      accessKeyId: this.config.get('AWS_S3_KEY', { infer: true }),
+      secretAccessKey: this.config.get('AWS_S3_SECRET', { infer: true }),
+      bucket: this.config.get('AWS_S3_RESOURCE_BUCKET', { infer: true }),
+      publicUrl: this.config.get('AWS_S3_URL', { infer: true }) ?? '',
+    };
+  }
+
   get mongo() {
     return {
       uri: this.config.get('CLUSTER_URI_MONGO', { infer: true }),

@@ -1,9 +1,12 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
 
 import { PlanRepository } from '@/Application/BackOffice/Plan/Infrastructure/Repositories/Plan.repository';
 import { SubscriptionsRepository } from '@/Application/BackOffice/Subscriptions/Infrastructure/Repositories/Subscriptions.repository';
-import { UserRepository } from '@/Application/Common/User/Infrastructure/Repositories/User.repository';
+import {
+  USERS_REPOSITORY,
+  UsersRepositoryPort,
+} from '@/modules/users/domain/ports/usersRepository.port';
 import { CreateNotificationsUseCase } from '@/modules/notifications/application/useCases/createNotifications.useCase';
 import { NotificationTypesEnum } from '@/Shared/Domain/Enums/notificationTypes.enum';
 
@@ -12,7 +15,8 @@ export class SubscriptionCronService {
   constructor(
     private readonly subscriptionsRepository: SubscriptionsRepository,
     private readonly createNotifications: CreateNotificationsUseCase,
-    private readonly userRepository: UserRepository,
+    @Inject(USERS_REPOSITORY)
+    private readonly userRepository: UsersRepositoryPort,
     private readonly planRepository: PlanRepository,
   ) {}
 
@@ -36,8 +40,8 @@ export class SubscriptionCronService {
         plan: freeUserPlan._id,
       });
 
-      await this.userRepository.update(sub.userId, {
-        plan: freeUserPlan._id,
+      await this.userRepository.assignPlan(String(sub.userId), {
+        planId: String(freeUserPlan._id),
       });
     }
   }
@@ -51,7 +55,7 @@ export class SubscriptionCronService {
     if (userExpiringSubs.length === 0) return;
 
     for (const sub of userExpiringSubs) {
-      const user = await this.userRepository.findById(sub.userId);
+      const user = await this.userRepository.findActiveById(String(sub.userId));
       if (!user) continue;
 
       const contactLink = user.phoneNumber
@@ -65,7 +69,7 @@ export class SubscriptionCronService {
       await this.createNotifications.execute([
         {
           type: NotificationTypesEnum.SUBSCRIPTION_EXPIRING,
-          userId: user._id ? String(user._id) : null,
+          userId: user.id,
           message: notificationText,
         },
       ]);

@@ -3,7 +3,7 @@ import { Model, Types } from 'mongoose';
 
 import { Plans } from '@/Shared/Domain/Schemas/Plan.schema';
 import { SubscriptionsDocument } from '@/Shared/Domain/Schemas/Subscriptions.schema';
-import { UserDocument } from '@/Shared/Domain/Schemas/User.schema';
+import { UserDocument } from '@/modules/users/infrastructure/persistence/user.schema';
 import { CoinTypesEnum } from '@/Shared/Infrastructure/Common/Enum/CoinTypes.enum';
 import { BaseRepository } from '@/Shared/Infrastructure/Repositories/Base.repository';
 

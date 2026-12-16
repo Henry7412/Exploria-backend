@@ -3,7 +3,7 @@ import { AuthRegisterController } from '@/Application/Common/Auth/Infrastructure
 import { AuthService } from '@/Application/Common/Auth/Infrastructure/Services/Auth.service';
 import { AuthRegisterUseCase } from '@/Application/Common/Auth/Application/Post/AuthRegister.useCase';
 import { JwtModule } from '@/Shared/Infrastructure/Jwt/Jwt.module';
-import { UserModule } from '@/Application/Common/User/User.module';
+import { UsersModule } from '@/modules/users/users.module';
 import { SignInController } from '@/Application/Common/Auth/Infrastructure/Controllers/SignIn.controller';
 import { SignInUseCase } from '@/Application/Common/Auth/Application/Post/SignIn.useCase';
 import { JwtStrategy } from '@/Application/Common/Auth/Infrastructure/Strategies/Jwt.strategy';
@@ -17,7 +17,7 @@ import { ResetPasswordController } from '@/Application/Common/Auth/Infrastructur
 import { MailService } from '@/Shared/Infrastructure/Mail/Mail.service';
 
 @Module({
-  imports: [JwtModule, UserModule, RedisConfigMain],
+  imports: [JwtModule, UsersModule, RedisConfigMain],
   controllers: [
     AuthRegisterController,
     SignInController,

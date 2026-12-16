@@ -11,7 +11,10 @@ import { CreditsDto } from '@/Application/BackOffice/Credits/Infrastructure/Dto/
 import { CreditsPaginationDto } from '@/Application/BackOffice/Credits/Infrastructure/Dto/CreditsPagination.dto';
 import { CreditTypeDto } from '@/Application/BackOffice/Credits/Infrastructure/Dto/CreditType.dto';
 import { BackOfficeCreditsRepository } from '@/Application/BackOffice/Credits/Infrastructure/Repositories/BackOfficeCredits.repository';
-import { UserRepository } from '@/Application/Common/User/Infrastructure/Repositories/User.repository';
+import {
+  USERS_REPOSITORY,
+  UsersRepositoryPort,
+} from '@/modules/users/domain/ports/usersRepository.port';
 import { AuthDto } from '@/Shared/Infrastructure/Common/Dto/Auth.dto';
 import { NotificationTypesEnum } from '@/Shared/Infrastructure/Common/Enum/NotificationTypes.enum';
 import { PaymentStatusEnum } from '@/Shared/Infrastructure/Common/Enum/PaymentStatus.enum';
@@ -26,7 +29,8 @@ import {
 export class BackOfficeCreditsService {
   constructor(
     private readonly backOfficeCreditsRepository: BackOfficeCreditsRepository,
-    private readonly userRepository: UserRepository,
+    @Inject(USERS_REPOSITORY)
+    private readonly userRepository: UsersRepositoryPort,
     @Inject(PACKAGES_REPOSITORY)
     private readonly packagesRepository: PackagesRepositoryPort,
     private readonly i18n: I18nService,
@@ -68,14 +72,21 @@ export class BackOfficeCreditsService {
     );
 
     if (updatedCredit) {
-      const user = await this.userRepository.findById(updatedCredit.userId);
+      const user = await this.userRepository.findActiveById(
+        String(updatedCredit.userId),
+      );
       const packageData = await this.packagesRepository.findActiveById(
         String(updatedCredit.packageId),
       );
 
       if (user && packageData) {
         await this.creditsStrategy.notifyUserCredit(
-          user,
+          {
+            _id: user.id,
+            names: user.names,
+            lastNames: user.lastNames,
+            picture: user.picture,
+          },
           packageData.credits ?? 0,
           NotificationTypesEnum.CREDIT_PURCHASE_CANCELLED,
         );
@@ -112,14 +123,21 @@ export class BackOfficeCreditsService {
       );
     }
 
-    const user = await this.userRepository.findById(updatedCredit.userId);
+    const user = await this.userRepository.findActiveById(
+      String(updatedCredit.userId),
+    );
     const packageData = await this.packagesRepository.findActiveById(
       String(packageId),
     );
 
     if (user && packageData) {
       await this.creditsStrategy.notifyUserCredit(
-        user,
+        {
+          _id: user.id,
+          names: user.names,
+          lastNames: user.lastNames,
+          picture: user.picture,
+        },
         packageData.credits ?? 0,
         NotificationTypesEnum.CONFIRMED_CREDIT_PURCHASE,
       );

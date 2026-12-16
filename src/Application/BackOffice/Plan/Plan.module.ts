@@ -12,11 +12,11 @@ import { PlanRepository } from '@/Application/BackOffice/Plan/Infrastructure/Rep
 import { PlansService } from '@/Application/BackOffice/Plan/Infrastructure/Services/Plans.service';
 import { SubscriptionsStrategy } from '@/Application/BackOffice/Plan/Strategies/Subscriptions.strategy';
 import { SubscriptionsModule } from '@/Application/BackOffice/Subscriptions/Subscriptions.module';
-import { UserModule } from '@/Application/Common/User/User.module';
+import { UsersModule } from '@/modules/users/users.module';
 import { NotificationsModule } from '@/modules/notifications/notifications.module';
 import { PlanSchema } from '@/Shared/Domain/Schemas/Plan.schema';
 import { SubscriptionsSchema } from '@/Shared/Domain/Schemas/Subscriptions.schema';
-import { UserSchema } from '@/Shared/Domain/Schemas/User.schema';
+import { UserSchema } from '@/modules/users/infrastructure/persistence/user.schema';
 
 @Module({
   imports: [
@@ -28,7 +28,7 @@ import { UserSchema } from '@/Shared/Domain/Schemas/User.schema';
     forwardRef(() => BackOfficeCreditsModule),
     forwardRef(() => SubscriptionsModule),
     NotificationsModule,
-    forwardRef(() => UserModule),
+    UsersModule,
   ],
   controllers: [
     GetPlansUsersController,

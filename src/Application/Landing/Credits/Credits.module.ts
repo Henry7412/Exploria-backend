@@ -1,10 +1,10 @@
 import { forwardRef, Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 
-import { UserModule } from '@/Application/Common/User/User.module';
+import { UsersModule } from '@/modules/users/users.module';
 import { CreditsRepository } from '@/Application/Landing/Credits/Infrastructure/Repositories/Credits.repository';
 import { CreditsSchema } from '@/Shared/Domain/Schemas/Credits.schema';
-import { UserSchema } from '@/Shared/Domain/Schemas/User.schema';
+import { UserSchema } from '@/modules/users/infrastructure/persistence/user.schema';
 import { LandingCreditsService } from '@/Application/Landing/Credits/Infrastructure/Services/LandingCredits.service';
 import { CreditsUserRequestUseCase } from '@/Application/Landing/Credits/Application/Post/CreditUserRequest.useCase';
 import { CreditsStrategy } from '@/Application/BackOffice/Credits/Infrastructure/Strategies/Credits.strategy';
@@ -19,7 +19,7 @@ import { CreditsUserRequestController } from '@/Application/Landing/Credits/Infr
       { name: 'Credits', schema: CreditsSchema },
       { name: 'User', schema: UserSchema },
     ]),
-    forwardRef(() => UserModule),
+    UsersModule,
     PackagesModule,
     forwardRef(() => BackOfficeCreditsModule),
     NotificationsModule,

@@ -1,7 +1,7 @@
 import { Module } from '@nestjs/common';
 import { RouterModule as Router } from '@nestjs/core';
 import { AuthModule } from '@/Application/Common/Auth/Auth.module';
-import { UserModule } from '@/Application/Common/User/User.module';
+import { UsersModule } from '@/modules/users/users.module';
 import { ChatBotModule } from '@/Application/Landing/ChatBot/ChatBot.module';
 import { CreditsModule } from '@/Application/Landing/Credits/Credits.module';
 import { BackOfficeCreditsModule } from '@/Application/BackOffice/Credits/BackOfficeCredits.module';
@@ -16,10 +16,10 @@ import { WhatsAppModule } from '@/Application/Landing/WhatsApp/WhatsApp.module';
 @Module({
   imports: [
     AuthModule,
-    UserModule,
+    UsersModule,
     Router.register([
       { path: 'api/v1', module: AuthModule },
-      { path: 'api/v1', module: UserModule },
+      { path: 'api/v1', module: UsersModule },
       { path: 'api/v1', module: ChatBotModule },
       { path: 'api/v1', module: CreditsModule },
       { path: 'api/v1', module: BackOfficeCreditsModule },

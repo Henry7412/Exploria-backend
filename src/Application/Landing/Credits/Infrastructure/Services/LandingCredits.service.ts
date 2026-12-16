@@ -3,7 +3,10 @@ import { Types } from 'mongoose';
 import { I18nService } from 'nestjs-i18n';
 
 import { BackOfficeCreditsRepository } from '@/Application/BackOffice/Credits/Infrastructure/Repositories/BackOfficeCredits.repository';
-import { UserRepository } from '@/Application/Common/User/Infrastructure/Repositories/User.repository';
+import {
+  USERS_REPOSITORY,
+  UsersRepositoryPort,
+} from '@/modules/users/domain/ports/usersRepository.port';
 import { PackageIdDto } from '@/Application/Landing/Credits/Infrastructure/Dto/PackageId.dto';
 import { CreditsRepository } from '@/Application/Landing/Credits/Infrastructure/Repositories/Credits.repository';
 import { AuthDto } from '@/Shared/Infrastructure/Common/Dto/Auth.dto';
@@ -23,7 +26,8 @@ export class LandingCreditsService {
   constructor(
     private readonly backOfficeCreditsRepository: BackOfficeCreditsRepository,
     private readonly i18n: I18nService,
-    private readonly userRepository: UserRepository,
+    @Inject(USERS_REPOSITORY)
+    private readonly userRepository: UsersRepositoryPort,
     @Inject(PACKAGES_REPOSITORY)
     private readonly packagesRepository: PackagesRepositoryPort,
     private readonly creditsRepository: CreditsRepository,
@@ -68,7 +72,7 @@ export class LandingCreditsService {
       orderCode,
     });
 
-    const user = await this.userRepository.findById(userId);
+    const user = await this.userRepository.findActiveById(String(userId));
 
     await this.creditsRepository.updateOne(
       { _id: (creditDoc as any)._id },

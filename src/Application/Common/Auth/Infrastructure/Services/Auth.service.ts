@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  Inject,
   Injectable,
   NotFoundException,
   UnauthorizedException,
@@ -7,7 +8,10 @@ import {
 import { JwtService } from '@nestjs/jwt';
 import { I18nService } from 'nestjs-i18n';
 import { AuthRegisterDto } from '@/Application/Common/Auth/Infrastructure/Dto/AuthRegister.dto';
-import { UserRepository } from '@/Application/Common/User/Infrastructure/Repositories/User.repository';
+import {
+  USERS_REPOSITORY,
+  UsersRepositoryPort,
+} from '@/modules/users/domain/ports/usersRepository.port';
 import { messageI18n } from '@/Shared/Infrastructure/Helper/I18n.helper';
 import * as bcrypt from 'bcrypt';
 import { showAuthUser } from '@/Shared/Infrastructure/Helper/Auth.helper';
@@ -24,7 +28,8 @@ import { AppConfigService } from '@/Shared/Infrastructure/Config/Env/AppConfig.s
 export class AuthService {
   constructor(
     private readonly jwtService: JwtService,
-    private readonly userRepository: UserRepository,
+    @Inject(USERS_REPOSITORY)
+    private readonly userRepository: UsersRepositoryPort,
     private readonly redisClientService: RedisClientService,
     private readonly i18n: I18nService,
     private readonly mailService: MailService,
@@ -55,12 +60,12 @@ export class AuthService {
     const user = await this.userRepository.create(userData);
 
     return {
-      _id: user._id,
+      _id: user.id,
       names: user.names,
       lastNames: user.lastNames,
       email: user.email,
       phoneNumber: user.phoneNumber,
-      createdAt: user.createdAt,
+      createdAt: user.toProps().createdAt,
     };
   }
 
@@ -85,7 +90,7 @@ export class AuthService {
     }
 
     const payload = {
-      sub: user._id.toString(),
+      sub: user.id,
       emailOrPhone,
     };
 
@@ -103,16 +108,14 @@ export class AuthService {
       throw new UnauthorizedException();
     }
 
-    const userCache = await this.redisClientService.getItem(
-      auth._id.toString(),
-    );
+    const userCache = await this.redisClientService.getItem(auth.id);
 
     if (userCache) {
       return userCache;
     }
 
-    await this.saveAuthUser(auth);
-    return await this.redisClientService.getItem(auth._id.toString());
+    await this.saveAuthUser({ ...auth.toProps(), _id: auth.id });
+    return await this.redisClientService.getItem(auth.id);
   }
 
   private async saveAuthUser(user: any) {
@@ -156,7 +159,7 @@ export class AuthService {
 
     await this.redisClientService.createItem(
       key,
-      { userId: user._id.toString() },
+      { userId: user.id },
       ttlMinutes * 60,
     );
 
@@ -177,7 +180,7 @@ export class AuthService {
 
     const hashedPassword = await bcrypt.hash(resetPasswordDto.newPassword, 10);
 
-    await this.userRepository.updatePasswordById(data.userId, hashedPassword);
+    await this.userRepository.updatePassword(data.userId, hashedPassword);
 
     await this.redisClientService.deleteItem(key);
 
