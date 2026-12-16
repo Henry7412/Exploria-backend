@@ -10,6 +10,7 @@
   "business_does_not_register": "La empresa no puede añadir el nuevo usuario.",
   "the_password_used_before": "La contraseña proporcionada ha sido usada anteriormente.",
   "error_when_returning_ai_result": "Error al retornar el resultado del sistema de inteligencia artificial.",
+  "ai_rate_limit_exceeded": "El asistente alcanzó temporalmente su límite de consultas. Inténtalo nuevamente en un minuto.",
   "it_was_cloned_successfully": "Se clonó exitosamente.",
   "unpublished_content": "No hay contenidos publicados para generar el PDF."
 }

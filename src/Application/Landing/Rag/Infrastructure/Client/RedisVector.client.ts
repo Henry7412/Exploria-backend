@@ -43,7 +43,7 @@ export class RedisVectorClient implements OnModuleInit {
         'TYPE',
         'FLOAT32',
         'DIM',
-        '768',
+        '1536',
         'DISTANCE_METRIC',
         'COSINE',
       );
