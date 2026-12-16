@@ -238,6 +238,158 @@ describe('chatbot use cases', () => {
     expect(consumeSpy).not.toHaveBeenCalled();
   });
 
+  it('solo imagen cobra 2 créditos, usa prompt por defecto y tolera fallo de S3', async () => {
+    const chats = new InMemoryChats();
+    const chat = await chats.createChat(actor, 'dev1');
+
+    const hasCreditsSpy = jest.fn().mockResolvedValue(true);
+    const consumeSpy = jest.fn().mockResolvedValue({} as CreditEntity);
+    const completeChatSpy = jest.fn().mockResolvedValue({
+      content: {
+        value: 'Parece el Parque Kennedy en Miraflores.',
+        actions: [],
+      },
+      modelUsed: 'gemini-3.5-flash-lite',
+      isError: false,
+      isRateLimited: false,
+      safetyToxicityScore: 0,
+    });
+
+    const storage: ChatImageStoragePort = {
+      uploadChatImage: jest.fn().mockRejectedValue(new Error('S3 unavailable')),
+    };
+
+    const send = new SendChatMessageUseCase(
+      chats,
+      {
+        create: () => Promise.resolve(),
+      } as unknown as ChatMetricsRepositoryPort,
+      {
+        analyzeToxicity: () => Promise.resolve(0),
+        completeChat: completeChatSpy,
+        recommendTravelHighlights: () => Promise.resolve(null),
+      },
+      storage,
+      {
+        hasAvailableCredits: hasCreditsSpy,
+        consumeCreditDynamic: consumeSpy,
+      } as unknown as CreditsRepositoryPort,
+      chatConfig,
+      { search: () => Promise.resolve([]) } as unknown as RagQueryUseCase,
+    );
+
+    const reply = await send.execute(actor, {
+      chatId: chat.id,
+      deviceId: 'dev1',
+      value: '',
+      file: {
+        originalname: 'lima.jpg',
+        mimetype: 'image/jpeg',
+        size: 1024,
+        bufferBase64: Buffer.from('fake-img').toString('base64'),
+      },
+    });
+
+    expect(reply.value).toBe('Parece el Parque Kennedy en Miraflores.');
+    expect(hasCreditsSpy).toHaveBeenCalledWith(
+      actor.id,
+      CREDIT_COSTS.IMAGE_ONLY,
+    );
+    expect(consumeSpy).toHaveBeenCalledWith(
+      expect.objectContaining({ _id: actor.id }),
+      CREDIT_COSTS.IMAGE_ONLY,
+    );
+    expect(completeChatSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        currentText: expect.stringContaining('Lima') as unknown as string,
+        inlineImage: expect.objectContaining({
+          mimeType: 'image/jpeg',
+        }) as unknown,
+      }),
+    );
+  });
+
+  it('mensaje con texto + imagen cobra 3 créditos y rechaza si no alcanza el saldo', async () => {
+    const chats = new InMemoryChats();
+    const chat = await chats.createChat(actor, 'dev1');
+
+    const hasCreditsSpy = jest
+      .fn()
+      .mockResolvedValueOnce(true)
+      .mockResolvedValueOnce(false);
+    const consumeSpy = jest.fn().mockResolvedValue({} as CreditEntity);
+    const completeChatSpy = jest.fn().mockResolvedValue({
+      content: { value: 'Es ceviche clásico limeño.', actions: [] },
+      modelUsed: 'gemini-3.5-flash-lite',
+      isError: false,
+      isRateLimited: false,
+      safetyToxicityScore: 0,
+    });
+    const uploadSpy = jest.fn().mockResolvedValue({
+      fullUrl: 'https://cdn.test/img.png',
+      key: 'chatbot/u1/chat1/img.png',
+      mimeType: 'image/png',
+      size: 2048,
+    });
+
+    const send = new SendChatMessageUseCase(
+      chats,
+      {
+        create: () => Promise.resolve(),
+      } as unknown as ChatMetricsRepositoryPort,
+      {
+        analyzeToxicity: () => Promise.resolve(0),
+        completeChat: completeChatSpy,
+        recommendTravelHighlights: () => Promise.resolve(null),
+      },
+      { uploadChatImage: uploadSpy },
+      {
+        hasAvailableCredits: hasCreditsSpy,
+        consumeCreditDynamic: consumeSpy,
+      } as unknown as CreditsRepositoryPort,
+      chatConfig,
+      { search: () => Promise.resolve([]) } as unknown as RagQueryUseCase,
+    );
+
+    const file = {
+      originalname: 'plato.png',
+      mimetype: 'image/png',
+      size: 2048,
+      bufferBase64: Buffer.from('fake-png').toString('base64'),
+    };
+
+    const reply = await send.execute(actor, {
+      chatId: chat.id,
+      deviceId: 'dev1',
+      value: '¿Qué plato es este?',
+      file,
+    });
+
+    expect(reply.value).toBe('Es ceviche clásico limeño.');
+    expect(hasCreditsSpy).toHaveBeenNthCalledWith(
+      1,
+      actor.id,
+      CREDIT_COSTS.IMAGE_WITH_TEXT,
+    );
+    expect(consumeSpy).toHaveBeenCalledWith(
+      expect.objectContaining({ _id: actor.id }),
+      CREDIT_COSTS.IMAGE_WITH_TEXT,
+    );
+    expect(completeChatSpy).toHaveBeenCalledWith(
+      expect.objectContaining({ currentText: '¿Qué plato es este?' }),
+    );
+
+    const soldOut = await send.execute(actor, {
+      chatId: chat.id,
+      deviceId: 'dev1',
+      value: '¿Dónde probarlo?',
+      file,
+    });
+    expect(soldOut.value).toBe(SystemMessageEnum.CREDITS_SOLD_OUT.toString());
+    expect(uploadSpy).toHaveBeenCalledTimes(1);
+    expect(consumeSpy).toHaveBeenCalledTimes(1);
+  });
+
   it('bloquea mensajes tóxicos sin consumir créditos y rechaza chat ajeno', async () => {
     const chats = new InMemoryChats();
     const chat = await chats.createChat(actor, 'dev1');

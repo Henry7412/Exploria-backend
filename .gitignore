@@ -67,8 +67,8 @@ ngrok.yml
 .ngrok*
 
 # Uploads / storage
-uploads/
-storage/
+/uploads/
+/storage/
 public/uploads/
 src/Storage/Uploads/
 

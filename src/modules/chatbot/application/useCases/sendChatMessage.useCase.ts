@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 
 import {
   buildChatSystemPrompt,
@@ -59,8 +59,13 @@ export interface SendChatMessageInput {
   file?: SendChatMessageFile | null;
 }
 
+const DEFAULT_IMAGE_ONLY_PROMPT =
+  'Identifica este lugar, plato o elemento turístico en Lima y ofrece información útil y recomendaciones relacionadas.';
+
 @Injectable()
 export class SendChatMessageUseCase {
+  private readonly logger = new Logger(SendChatMessageUseCase.name);
+
   constructor(
     @Inject(CHAT_REPOSITORY)
     private readonly chats: ChatRepositoryPort,
@@ -91,6 +96,11 @@ export class SendChatMessageUseCase {
     const isWhatsApp = deviceId.startsWith('wa_');
     const channel: ChatChannel = isWhatsApp ? 'whatsapp' : 'web';
     const hasImage = Boolean(file);
+    const creditCost = hasImage
+      ? text
+        ? CREDIT_COSTS.IMAGE_WITH_TEXT
+        : CREDIT_COSTS.IMAGE_ONLY
+      : CREDIT_COSTS.CHAT_SIMPLE;
 
     let resolved = false;
     let errorCode: string | null = null;
@@ -136,7 +146,7 @@ export class SendChatMessageUseCase {
       if (actor?.id) {
         const hasCredits = await this.credits.hasAvailableCredits(
           actor.id,
-          CREDIT_COSTS.CHAT_SIMPLE,
+          creditCost,
         );
 
         if (!hasCredits) {
@@ -163,16 +173,27 @@ export class SendChatMessageUseCase {
       if (file) {
         if (!actor?.id) throw new ChatUnauthenticatedError();
 
-        uploadedImage = await this.imageStorage.uploadChatImage(
-          actor.id,
-          chat.id,
-          {
-            originalname: file.originalname,
-            mimetype: file.mimetype,
-            size: file.size,
-            buffer: Buffer.from(file.bufferBase64, 'base64'),
-          },
-        );
+        try {
+          uploadedImage = await this.imageStorage.uploadChatImage(
+            actor.id,
+            chat.id,
+            {
+              originalname: file.originalname,
+              mimetype: file.mimetype,
+              size: file.size,
+              buffer: Buffer.from(file.bufferBase64, 'base64'),
+            },
+          );
+        } catch (uploadError) {
+          const msg =
+            uploadError instanceof Error
+              ? uploadError.message
+              : String(uploadError);
+          this.logger.warn(
+            `No se pudo subir la imagen a S3; se continuará analizando la imagen en memoria: ${msg}`,
+          );
+          uploadedImage = null;
+        }
 
         inlineImage = {
           mimeType: file.mimetype,
@@ -228,7 +249,7 @@ export class SendChatMessageUseCase {
 
       const completion = await this.ai.completeChat({
         history: historyWithoutLastUser,
-        currentText: text,
+        currentText: text || (inlineImage ? DEFAULT_IMAGE_ONLY_PROMPT : ''),
         inlineImage,
         systemPrompt,
         expectJson: !isWhatsApp,
@@ -255,7 +276,7 @@ export class SendChatMessageUseCase {
             lastNames: actor.lastNames,
             picturePath: actor.picturePath ?? '',
           },
-          CREDIT_COSTS.CHAT_SIMPLE,
+          creditCost,
         );
       }
 
