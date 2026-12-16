@@ -56,6 +56,25 @@ export class ChatBotService {
     private readonly chatMetricsRepository: ChatMetricsRepository,
   ) {}
 
+  private resolveChatModelEnum(modelName?: string): ChatModelsEnum {
+    const normalized = (
+      modelName ||
+      process.env.GEMINI_MODEL ||
+      'gemini-3.5-flash-lite'
+    ).trim();
+
+    const enumValues = Object.values(ChatModelsEnum) as string[];
+    if (enumValues.includes(normalized)) {
+      return normalized as ChatModelsEnum;
+    }
+    return ChatModelsEnum.GEMINI_3_5_FLASH_LITE;
+  }
+
+  private getHistoryLimit(): number {
+    const parsed = Number(process.env.CHAT_HISTORY_LIMIT ?? 6);
+    return Number.isFinite(parsed) && parsed > 0 ? Math.floor(parsed) : 6;
+  }
+
   async createChat(
     authDto: AuthDto | null,
     storeChatDto: StoreChatDto,
@@ -251,33 +270,48 @@ export class ChatBotService {
     let chatObjectId: Types.ObjectId | null = null;
 
     try {
-      // ==========================
-      // ✅ TU LÓGICA ORIGINAL (IGUAL)
-      // ==========================
-      toxicity = text ? await this.perspectiveService.analyzeToxicity(text) : 0;
-
       chatObjectId =
         chatIdDto.chatId instanceof Types.ObjectId
           ? chatIdDto.chatId
           : new Types.ObjectId(String(chatIdDto.chatId));
 
-      if (chatIdDto.chatId) {
-        const chatCheck =
-          await this.chatBotRepository.findChatById(chatObjectId);
+      // 1. Validación rápida de longitud antes de consultar DB o gastar cuota
+      if (text && text.length > 1000) {
+        return {
+          _id: null,
+          role: 'system',
+          value: SystemMessageEnum.MESSAGE_TOO_LONG.toString(),
+          actions: [],
+        };
+      }
 
-        if (!chatCheck) {
-          throw new NotFoundException(
-            messageI18n(this.i18n, 'validation.chat_not_found'),
+      // 2. Buscar chat una sola vez y validar permisos
+      const chat = await this.chatBotRepository.findChatById(chatObjectId);
+      if (!chat) {
+        throw new NotFoundException(
+          messageI18n(this.i18n, 'validation.chat_not_found'),
+        );
+      }
+
+      if (authDto?._id) {
+        if (String(chat.createdBy._id) !== String(authDto._id)) {
+          throw new ForbiddenException(
+            messageI18n(this.i18n, 'validation.you_dont_have_access'),
           );
         }
+      }
 
-        if (authDto?._id) {
-          if (String(chatCheck.createdBy._id) !== String(authDto._id)) {
-            throw new ForbiddenException(
-              messageI18n(this.i18n, 'validation.you_dont_have_access'),
-            );
-          }
-        }
+      // 3. Filtro local de toxicidad ($0, sin llamadas extra a Gemini)
+      toxicity = text ? await this.perspectiveService.analyzeToxicity(text) : 0;
+
+      if ((toxicity ?? 0) > 0.7) {
+        // blocked => NO resuelto, sin consumir créditos ni cuota de IA
+        return {
+          _id: null,
+          role: 'system',
+          value: SystemMessageEnum.MESSAGE_BLOCKED_FOR_TOXICITY.toString(),
+          actions: [],
+        };
       }
 
       const createdBy = authDto?._id
@@ -293,32 +327,6 @@ export class ChatBotService {
             lastNames: '',
             picture: null,
           };
-
-      if ((toxicity ?? 0) > 0.7) {
-        // blocked => NO resuelto
-        return {
-          _id: null,
-          role: 'system',
-          value: SystemMessageEnum.MESSAGE_BLOCKED_FOR_TOXICITY.toString(),
-          actions: [],
-        };
-      }
-
-      if (text && text.length > 1000) {
-        return {
-          _id: null,
-          role: 'system',
-          value: SystemMessageEnum.MESSAGE_TOO_LONG.toString(),
-          actions: [],
-        };
-      }
-
-      const chat = await this.chatBotRepository.findChatById(chatObjectId);
-      if (!chat) {
-        throw new NotFoundException(
-          messageI18n(this.i18n, 'validation.chat_not_found'),
-        );
-      }
 
       if (authDto?._id) {
         const updatedCredit = await this.creditsRepository.consumeCreditDynamic(
@@ -394,7 +402,7 @@ export class ChatBotService {
 
       const history = await this.chatBotRepository.getRecentMessages(
         chatObjectId,
-        9,
+        this.getHistoryLimit(),
       );
 
       const historyWithoutLastUser =
@@ -474,14 +482,27 @@ Responde SOLO con ese JSON.
       // ==========================
       // ✅ AQUÍ SE MIDE EL TIEMPO REAL (TMR)
       // ==========================
-      let geminiContent = await this.geminiService.chatWithHistory(
+      const geminiMeta = await this.geminiService.chatWithHistoryMeta(
         finalConversation as any,
         systemPrompt,
+        { expectJson: !isWhatsApp },
       );
 
-      // si llegó hasta aquí => hay respuesta del modelo
-      resolved = true;
-      usedModel = ChatModelsEnum.GEMINI_2_5_FLASH;
+      let geminiContent = geminiMeta.content;
+
+      const geminiSafetyScore = this.perspectiveService.scoreFromSafetyRatings(
+        geminiMeta.safetyRatings,
+      );
+      toxicity = Math.max(toxicity ?? 0, geminiSafetyScore);
+
+      // registrar estado real y modelo usado
+      resolved = !geminiMeta.isError;
+      if (geminiMeta.isRateLimited) {
+        errorCode = 'RATE_LIMIT_EXCEEDED';
+      } else if (geminiMeta.isError) {
+        errorCode = 'AI_ERROR';
+      }
+      usedModel = this.resolveChatModelEnum(geminiMeta.modelUsed);
 
       if (isWhatsApp) {
         let plain =
@@ -523,7 +544,7 @@ Responde SOLO con ese JSON.
         chatId: chatObjectId,
         role: 'model',
         value: geminiContent,
-        model: ChatModelsEnum.GEMINI_2_5_FLASH,
+        model: usedModel,
         deviceId: messagesDto.deviceId,
         createdAt: new Date(),
       });
@@ -782,7 +803,7 @@ Responde SOLO con ese JSON.
               }),
             ),
           } as any,
-          model: ChatModelsEnum.GEMINI_2_5_FLASH,
+          model: this.resolveChatModelEnum(),
           deviceId: recommendationDto.deviceId,
           createdAt: new Date(),
         });
@@ -828,12 +849,12 @@ Responde SOLO con ese JSON.
 
     return Boolean(
       (profile.jobTitle ?? '').trim() ||
-        (profile.favoriteFoods ?? '').trim() ||
-        (profile.medicalConsiderations ?? '').trim() ||
-        (profile.funFact ?? '').trim() ||
-        (Array.isArray(profile.perspectives) &&
-          profile.perspectives.length > 0) ||
-        (Array.isArray(profile.voiceTones) && profile.voiceTones.length > 0),
+      (profile.favoriteFoods ?? '').trim() ||
+      (profile.medicalConsiderations ?? '').trim() ||
+      (profile.funFact ?? '').trim() ||
+      (Array.isArray(profile.perspectives) &&
+        profile.perspectives.length > 0) ||
+      (Array.isArray(profile.voiceTones) && profile.voiceTones.length > 0),
     );
   }
 

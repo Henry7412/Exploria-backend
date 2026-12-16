@@ -1,17 +1,19 @@
-import { ChatGeminiCompletionUtils } from '@/Shared/Infrastructure/Common/Gemini/Utils/ChatGeminiCompletion.utils';
+import OpenAI from 'openai';
 import { Injectable } from '@nestjs/common';
 
 @Injectable()
 export class RagEmbeddingService {
-  constructor(private readonly geminiUtils: ChatGeminiCompletionUtils) {}
+  private openai = new OpenAI({
+    apiKey: process.env.OPENAI_API_KEY,
+  });
 
   async embed(text: string): Promise<number[]> {
-    const model: any = this.geminiUtils.rawClient.getGenerativeModel({
-      model: 'text-embedding-004',
+    const res = await this.openai.embeddings.create({
+      model: 'text-embedding-3-small',
+      input: text,
     });
 
-    const res = await model.embedContent(text);
-    return res.embedding.values;
+    return res.data[0].embedding;
   }
 
   toBuffer(vec: number[]): Buffer {

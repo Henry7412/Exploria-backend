@@ -9,5 +9,6 @@
   "business_does_not_register": "The company cannot add the new user.",
   "the_password_used_before": "The password provided has been used before.",
   "error_when_returning_ai_result": "Error when returning AI result.",
+  "ai_rate_limit_exceeded": "The assistant temporarily reached its query limit. Please try again in a minute.",
   "it_was_cloned_successfully": "it was cloned successfully"
 }
