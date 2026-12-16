@@ -36,7 +36,7 @@ export class DomainErrorFilter implements ExceptionFilter {
     const { status, error } = HTTP_BY_KIND[exception.kind];
 
     const lang = I18nContext.current(host)?.lang ?? 'es';
-    const message = this.i18n.t(exception.messageKey, { lang }) as string;
+    const message: string = this.i18n.t(exception.messageKey, { lang });
 
     httpAdapter.reply(
       host.switchToHttp().getResponse(),

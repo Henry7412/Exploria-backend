@@ -71,12 +71,15 @@ describe('packages use cases', () => {
 
   const seed = async (over: Partial<PackageData> = {}) => {
     await new CreatePackageUseCase(repo).execute(data(over), actor);
-    return [...repo.store.keys()].pop() as string;
+    const lastId = [...repo.store.keys()].pop();
+    if (!lastId) throw new Error('Expected seeded package id');
+    return lastId;
   };
 
   it('crea un paquete activo, habilitado y auditado', async () => {
     const id = await seed();
-    const pkg = (await repo.findActiveById(id))!;
+    const pkg = await repo.findActiveById(id);
+    if (!pkg) throw new Error('Expected created package');
 
     expect(pkg.name).toBe('EXPLORER');
     expect(pkg.active).toBe(true);
@@ -94,7 +97,8 @@ describe('packages use cases', () => {
       editor,
     );
 
-    const pkg = (await repo.findActiveById(id))!;
+    const pkg = await repo.findActiveById(id);
+    if (!pkg) throw new Error('Expected updated package');
     expect(pkg.name).toBe('PRO');
     expect(pkg.credits).toBe(500);
     expect(pkg.updatedBy).toEqual(editor);

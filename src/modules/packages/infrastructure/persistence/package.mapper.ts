@@ -36,13 +36,17 @@ export const toPackageEntity = (doc: PackageLean): PackageEntity =>
 /** Datos a persistir. Los actores nulos se omiten (como antes en Mongo). */
 export const toPackagePersistence = (
   props: PackageProps,
-): Record<string, unknown> => {
-  const { id: _id, createdBy, updatedBy, deletedBy, ...rest } = props;
-
-  return {
-    ...rest,
-    ...(createdBy && { createdBy }),
-    ...(updatedBy && { updatedBy }),
-    ...(deletedBy && { deletedBy }),
-  };
-};
+): Record<string, unknown> => ({
+  name: props.name,
+  credits: props.credits,
+  amount: props.amount,
+  coin: props.coin,
+  active: props.active,
+  disable: props.disable,
+  createdAt: props.createdAt,
+  updatedAt: props.updatedAt,
+  deletedAt: props.deletedAt,
+  ...(props.createdBy && { createdBy: props.createdBy }),
+  ...(props.updatedBy && { updatedBy: props.updatedBy }),
+  ...(props.deletedBy && { deletedBy: props.deletedBy }),
+});
