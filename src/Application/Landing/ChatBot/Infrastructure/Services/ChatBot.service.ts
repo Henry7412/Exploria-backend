@@ -27,7 +27,10 @@ import { SystemMessageEnum } from '@/Shared/Infrastructure/Common/Enum/SystemMes
 import { ChatIdDto } from '@/Application/Landing/ChatBot/Infrastructure/Dto/ChatId.dto';
 import { MessagesDto } from '@/Application/Landing/ChatBot/Infrastructure/Dto/Message.dto';
 import { PerspectiveService } from '@/Shared/Infrastructure/Interceptor/GeminiInterceptor/PerspectiveService';
-import { CreditsRepository } from '@/Application/Landing/Credits/Infrastructure/Repositories/Credits.repository';
+import {
+  CREDITS_REPOSITORY,
+  CreditsRepositoryPort,
+} from '@/modules/credits/domain/ports/creditsRepository.port';
 import { GeminiService } from '@/Shared/Infrastructure/Common/Gemini/Service/Gemini.service';
 import { ChatPaginationDto } from '@/Application/Landing/ChatBot/Infrastructure/Dto/ChatPagination.dto';
 import { CREDIT_COSTS } from '@/modules/credits/domain/creditCosts';
@@ -55,7 +58,8 @@ export class ChatBotService {
     private readonly perspectiveService: PerspectiveService,
     @Inject(USERS_REPOSITORY)
     private readonly userRepository: UsersRepositoryPort,
-    private readonly creditsRepository: CreditsRepository,
+    @Inject(CREDITS_REPOSITORY)
+    private readonly creditsRepository: CreditsRepositoryPort,
     private readonly i18n: I18nService,
     private readonly ragQueryUseCase: RagQueryUseCase,
     private readonly chatMetricsRepository: ChatMetricsRepository,

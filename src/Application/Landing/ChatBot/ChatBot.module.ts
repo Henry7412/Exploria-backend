@@ -5,7 +5,7 @@ import { ChatBotService } from '@/Application/Landing/ChatBot/Infrastructure/Ser
 import { ChatBotRepository } from '@/Application/Landing/ChatBot/Infrastructure/Repositories/ChatBot.repository';
 import { StoreChatBotController } from '@/Application/Landing/ChatBot/Infrastructure/Controllers/StoreChatBot.controller';
 import { UsersModule } from '@/modules/users/users.module';
-import { CreditsSchema } from '@/Shared/Domain/Schemas/Credits.schema';
+import { CreditsSchema } from '@/modules/credits/infrastructure/persistence/credits.schema';
 import { SubscriptionsSchema } from '@/modules/subscriptions/infrastructure/persistence/subscriptions.schema';
 import { UserSchema } from '@/modules/users/infrastructure/persistence/user.schema';
 import { ChatSchema } from '@/Shared/Domain/Schemas/Chat.schema';
@@ -19,7 +19,7 @@ import { StoreConversationUseCase } from '@/Application/Landing/ChatBot/Applicat
 import { PerspectiveService } from '@/Shared/Infrastructure/Interceptor/GeminiInterceptor/PerspectiveService';
 import { StoreConversationController } from '@/Application/Landing/ChatBot/Infrastructure/Controllers/StoreConversation.controller';
 import { GeminiModule } from '@/Shared/Infrastructure/Common/Gemini/Gemini.module';
-import { CreditsModule } from '@/Application/Landing/Credits/Credits.module';
+import { CreditsModule } from '@/modules/credits/credits.module';
 import { PromptHistorySchema } from '@/Shared/Domain/Schemas/PromptHistory.schema';
 import { ChatDetailController } from '@/Application/Landing/ChatBot/Infrastructure/Controllers/ChatDetail.controller';
 import { ChatDetailUseCase } from '@/Application/Landing/ChatBot/Application/Get/ChatDetail.useCase';

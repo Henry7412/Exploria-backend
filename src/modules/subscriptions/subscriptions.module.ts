@@ -1,7 +1,7 @@
 import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 
-import { BackOfficeCreditsModule } from '@/Application/BackOffice/Credits/BackOfficeCredits.module';
+import { CreditsModule } from '@/modules/credits/credits.module';
 import { NotificationsModule } from '@/modules/notifications/notifications.module';
 import { PlansModule } from '@/modules/plans/plans.module';
 import { CancelPlanSubscriptionUseCase } from '@/modules/subscriptions/application/useCases/cancelPlanSubscription.useCase';
@@ -12,7 +12,7 @@ import { NotifyExpiringSubscriptionsUseCase } from '@/modules/subscriptions/appl
 import { RequestPlanSubscriptionUseCase } from '@/modules/subscriptions/application/useCases/requestPlanSubscription.useCase';
 import { SUBSCRIPTION_CREDITS_GRANTER } from '@/modules/subscriptions/domain/ports/subscriptionCreditsGranter.port';
 import { SUBSCRIPTIONS_REPOSITORY } from '@/modules/subscriptions/domain/ports/subscriptionsRepository.port';
-import { LegacySubscriptionCreditsAdapter } from '@/modules/subscriptions/infrastructure/credits/legacySubscriptionCredits.adapter';
+import { SubscriptionCreditsAdapter } from '@/modules/subscriptions/infrastructure/credits/subscriptionCredits.adapter';
 import { SubscriptionCron } from '@/modules/subscriptions/infrastructure/cron/subscription.cron';
 import { BackOfficeSubscriptionsController } from '@/modules/subscriptions/infrastructure/http/backOfficeSubscriptions.controller';
 import { LandingSubscriptionsController } from '@/modules/subscriptions/infrastructure/http/landingSubscriptions.controller';
@@ -28,7 +28,7 @@ import { UsersModule } from '@/modules/users/users.module';
     PlansModule,
     UsersModule,
     NotificationsModule,
-    BackOfficeCreditsModule,
+    CreditsModule,
   ],
   controllers: [
     BackOfficeSubscriptionsController,
@@ -48,7 +48,7 @@ import { UsersModule } from '@/modules/users/users.module';
     },
     {
       provide: SUBSCRIPTION_CREDITS_GRANTER,
-      useClass: LegacySubscriptionCreditsAdapter,
+      useClass: SubscriptionCreditsAdapter,
     },
   ],
   exports: [SUBSCRIPTIONS_REPOSITORY],

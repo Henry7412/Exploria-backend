@@ -9,8 +9,7 @@ import { MongoConfigMain } from '@/Shared/Infrastructure/Config/Mongo/MongoConfi
 import { RouterModule } from '@/Shared/Infrastructure/Route/Router.module';
 import { UsersModule } from '@/modules/users/users.module';
 import { ChatBotModule } from '@/Application/Landing/ChatBot/ChatBot.module';
-import { CreditsModule } from '@/Application/Landing/Credits/Credits.module';
-import { BackOfficeCreditsModule } from '@/Application/BackOffice/Credits/BackOfficeCredits.module';
+import { CreditsModule } from '@/modules/credits/credits.module';
 import { PackagesModule } from '@/modules/packages/packages.module';
 import { NotificationsModule } from '@/modules/notifications/notifications.module';
 import { PlansModule } from '@/modules/plans/plans.module';
@@ -33,7 +32,6 @@ import { HealthController } from '@/Shared/Infrastructure/Health/Health.controll
     UsersModule,
     ChatBotModule,
     CreditsModule,
-    BackOfficeCreditsModule,
     PackagesModule,
     NotificationsModule,
     PlansModule,
