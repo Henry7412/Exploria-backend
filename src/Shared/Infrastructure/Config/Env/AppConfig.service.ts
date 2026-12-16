@@ -21,6 +21,28 @@ export class AppConfigService {
     return this.config.get('PORT', { infer: true }) ?? 3001;
   }
 
+  /** Orígenes CORS permitidos; `true` = cualquiera (solo si no hay FRONTEND_URL). */
+  get corsOrigins(): string[] | true {
+    const raw = this.config.get('FRONTEND_URL', { infer: true });
+    return raw ? raw.split(',').map((o) => o.trim()) : true;
+  }
+
+  get rateLimitMax(): number {
+    return this.isProduction ? 100 : 1000;
+  }
+
+  get openai() {
+    return { apiKey: this.config.get('OPENAI_API_KEY', { infer: true }) };
+  }
+
+  get google() {
+    return {
+      credentialsPath: this.config.get('GOOGLE_APPLICATION_CREDENTIALS', {
+        infer: true,
+      }),
+    };
+  }
+
   get mongo() {
     return {
       uri: this.config.get('CLUSTER_URI_MONGO', { infer: true }),

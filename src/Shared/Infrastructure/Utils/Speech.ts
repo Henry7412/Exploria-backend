@@ -12,7 +12,7 @@ function resolveGoogleCredentialsPath(): string | undefined {
   }
   const localPath = path.resolve(
     process.cwd(),
-    'src/Storage/Credentials/SpeechToText.json',
+    'secrets/SpeechToText.json',
   );
   if (fs.existsSync(localPath)) {
     return localPath;
@@ -25,7 +25,7 @@ export function getGoogleSpeechClient(): SpeechClient {
     const keyFilename = resolveGoogleCredentialsPath();
     if (!keyFilename) {
       throw new Error(
-        'Google Speech credentials not found. Set GOOGLE_APPLICATION_CREDENTIALS or place SpeechToText.json in src/Storage/Credentials/.',
+        'Google Speech credentials not found. Set GOOGLE_APPLICATION_CREDENTIALS or place SpeechToText.json in secrets/.',
       );
     }
     _speechClient = new SpeechClient({ keyFilename });
@@ -39,7 +39,7 @@ export function getGoogleTtsClient(): TextToSpeechClient {
     const keyFilename = resolveGoogleCredentialsPath();
     if (!keyFilename) {
       throw new Error(
-        'Google TTS credentials not found. Set GOOGLE_APPLICATION_CREDENTIALS or place SpeechToText.json in src/Storage/Credentials/.',
+        'Google TTS credentials not found. Set GOOGLE_APPLICATION_CREDENTIALS or place SpeechToText.json in secrets/.',
       );
     }
     _ttsClient = new TextToSpeechClient({ keyFilename });

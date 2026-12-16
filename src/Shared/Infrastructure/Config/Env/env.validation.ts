@@ -61,6 +61,15 @@ export class EnvironmentVariables {
   @IsString()
   FRONTEND_URL?: string;
 
+  // Proveedores externos
+  @IsOptional()
+  @IsString()
+  OPENAI_API_KEY?: string;
+
+  @IsOptional()
+  @IsString()
+  GOOGLE_APPLICATION_CREDENTIALS?: string;
+
   @IsOptional()
   @Type(() => Number)
   @IsInt()

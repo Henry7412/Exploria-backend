@@ -1,11 +1,15 @@
 import OpenAI from 'openai';
 import { Injectable } from '@nestjs/common';
 
+import { AppConfigService } from '@/Shared/Infrastructure/Config/Env/AppConfig.service';
+
 @Injectable()
 export class RagEmbeddingService {
-  private openai = new OpenAI({
-    apiKey: process.env.OPENAI_API_KEY,
-  });
+  private readonly openai: OpenAI;
+
+  constructor(config: AppConfigService) {
+    this.openai = new OpenAI({ apiKey: config.openai.apiKey });
+  }
 
   async embed(text: string): Promise<number[]> {
     const res = await this.openai.embeddings.create({
