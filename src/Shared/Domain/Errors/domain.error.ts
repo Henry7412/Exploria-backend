@@ -3,7 +3,8 @@ export type DomainErrorKind =
   | 'VALIDATION'
   | 'UNAUTHORIZED'
   | 'FORBIDDEN'
-  | 'CONFLICT';
+  | 'CONFLICT'
+  | 'UNAVAILABLE';
 
 /**
  * Error de negocio, independiente de HTTP. Un filtro de la capa de

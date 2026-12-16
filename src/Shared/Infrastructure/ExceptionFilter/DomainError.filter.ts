@@ -19,6 +19,10 @@ const HTTP_BY_KIND: Record<DomainErrorKind, { status: number; error: string }> =
     UNAUTHORIZED: { status: HttpStatus.UNAUTHORIZED, error: 'Unauthorized' },
     FORBIDDEN: { status: HttpStatus.FORBIDDEN, error: 'Forbidden' },
     CONFLICT: { status: HttpStatus.CONFLICT, error: 'Conflict' },
+    UNAVAILABLE: {
+      status: HttpStatus.SERVICE_UNAVAILABLE,
+      error: 'Service Unavailable',
+    },
   };
 
 /**

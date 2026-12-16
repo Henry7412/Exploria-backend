@@ -14,7 +14,7 @@ import { PackagesModule } from '@/modules/packages/packages.module';
 import { NotificationsModule } from '@/modules/notifications/notifications.module';
 import { PlansModule } from '@/modules/plans/plans.module';
 import { SubscriptionsModule } from '@/modules/subscriptions/subscriptions.module';
-import { RagModule } from '@/Application/Landing/Rag/Rag.module';
+import { RagModule } from '@/modules/rag/rag.module';
 import { WhatsAppModule } from '@/Application/Landing/WhatsApp/WhatsApp.module';
 import { HealthController } from '@/Shared/Infrastructure/Health/Health.controller';
 

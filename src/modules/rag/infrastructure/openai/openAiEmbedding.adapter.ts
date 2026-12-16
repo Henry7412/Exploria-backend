@@ -1,10 +1,11 @@
-import OpenAI from 'openai';
 import { Injectable } from '@nestjs/common';
+import OpenAI from 'openai';
 
+import { EmbeddingProviderPort } from '@/modules/rag/domain/ports/embeddingProvider.port';
 import { AppConfigService } from '@/Shared/Infrastructure/Config/Env/AppConfig.service';
 
 @Injectable()
-export class RagEmbeddingService {
+export class OpenAiEmbeddingAdapter implements EmbeddingProviderPort {
   private readonly openai: OpenAI;
 
   constructor(config: AppConfigService) {
@@ -18,9 +19,5 @@ export class RagEmbeddingService {
     });
 
     return res.data[0].embedding;
-  }
-
-  toBuffer(vec: number[]): Buffer {
-    return Buffer.from(new Float32Array(vec).buffer);
   }
 }

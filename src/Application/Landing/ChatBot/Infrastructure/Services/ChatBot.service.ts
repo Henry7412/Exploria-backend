@@ -47,7 +47,7 @@ import {
   messageToText,
   toGeminiMsgFromDb,
 } from '@/Shared/Infrastructure/Common/Gemini/Utils/ChatGeminiCompletion.utils';
-import { RagQueryUseCase } from '@/Application/Landing/Rag/Application/RagUseCase/RagQuery.useCase';
+import { RagQueryUseCase } from '@/modules/rag/application/useCases/ragQuery.useCase';
 import { ChatMetricsRepository } from '@/Application/Landing/ChatBot/Infrastructure/Repositories/ChatMetrics.repository';
 
 @Injectable()

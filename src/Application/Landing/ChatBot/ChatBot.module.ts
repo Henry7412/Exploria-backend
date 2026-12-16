@@ -32,7 +32,7 @@ import { AudioToTextMessageUseCase } from '@/Application/Landing/ChatBot/Applica
 import { ChatbotImageController } from '@/Application/Landing/ChatBot/Infrastructure/Controllers/ChabotImage.controller';
 import { ChatbotImageUseCase } from '@/Application/Landing/ChatBot/Application/Post/ChabotImage.useCase';
 import { NationalitySchema } from '@/Shared/Domain/Schemas/Nationalities.schema';
-import { RagModule } from '@/Application/Landing/Rag/Rag.module';
+import { RagModule } from '@/modules/rag/rag.module';
 import { RedisConfigMain } from '@/Shared/Infrastructure/Config/Redis/RedisConfig.main';
 
 import { ChatMetricsRepository } from '@/Application/Landing/ChatBot/Infrastructure/Repositories/ChatMetrics.repository';
