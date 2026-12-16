@@ -90,7 +90,7 @@ export class GeminiRecommendationsPrompts {
       alternativesSection = alternativePrompts
         .map(
           (alt, idx) =>
-            `[${idx + 1}] ${alt.name} = ${alt.promptIntro.replace(
+            `[${idx + 1}] ${alt.name} = ${(alt.promptIntro ?? '').replace(
               '${contextText}',
               contextText,
             )}`,
@@ -116,7 +116,7 @@ export class GeminiRecommendationsPrompts {
         "Accesible desde cualquier distrito de Lima",
         "Ideal para recorridos a pie",
         "Perfecto para fotografía arquitectónica y turismo cultural"
-      ],
+      ]
     }
   ]
 }`;

@@ -176,4 +176,79 @@ describe('ChatGeminiCompletionUtils', () => {
     });
     expect(content).toEqual({ value: 'Listo', recommendations: [] });
   });
+
+  it('retries once on 503 UNAVAILABLE and succeeds on primary model', async () => {
+    mockGenerateContent
+      .mockRejectedValueOnce({
+        status: 503,
+        message: 'UNAVAILABLE: high demand',
+      })
+      .mockResolvedValueOnce({
+        text: '{"value":"Recuperado","actions":[]}',
+      });
+
+    const utils = new ChatGeminiCompletionUtils(
+      mockI18n,
+      createConfig({
+        GEMINI_API_KEY: 'test-key',
+        GEMINI_MODEL: 'gemini-3.5-flash-lite',
+        GEMINI_RETRY_DELAY_MS: '0',
+      }),
+    );
+
+    const res = await utils.geminiChatCompletionWithMeta([
+      { role: 'user', parts: [{ text: 'Recomienda' }] },
+    ]);
+
+    expect(mockGenerateContent).toHaveBeenCalledTimes(2);
+    expect(res.isError).toBe(false);
+    expect(res.modelUsed).toBe('gemini-3.5-flash-lite');
+    expect(res.content).toEqual({ value: 'Recuperado', actions: [] });
+  });
+
+  it('falls back to gemini-2.5-flash-lite when primary model keeps returning 503', async () => {
+    mockGenerateContent
+      .mockRejectedValueOnce({
+        status: 503,
+        message: 'This model is currently experiencing high demand.',
+      })
+      .mockRejectedValueOnce({
+        status: 503,
+        message: 'UNAVAILABLE',
+      })
+      .mockResolvedValueOnce({
+        text: '{"value":"Desde respaldo","recommendations":[]}',
+      });
+
+    const utils = new ChatGeminiCompletionUtils(
+      mockI18n,
+      createConfig({
+        GEMINI_API_KEY: 'test-key',
+        GEMINI_MODEL: 'gemini-3.5-flash-lite',
+        GEMINI_RETRY_DELAY_MS: '0',
+      }),
+    );
+
+    const res = await utils.geminiChatCompletionWithMeta(
+      [{ role: 'user', parts: [{ text: 'Recomienda' }] }],
+      'Sistema',
+      { expectJson: true },
+    );
+
+    expect(mockGenerateContent).toHaveBeenCalledTimes(3);
+    expect(mockGenerateContent).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        model: 'gemini-2.5-flash-lite',
+        config: expect.objectContaining({
+          thinkingConfig: { thinkingBudget: 0 },
+        }),
+      }),
+    );
+    expect(res.isError).toBe(false);
+    expect(res.modelUsed).toBe('gemini-2.5-flash-lite');
+    expect(res.content).toEqual({
+      value: 'Desde respaldo',
+      recommendations: [],
+    });
+  });
 });

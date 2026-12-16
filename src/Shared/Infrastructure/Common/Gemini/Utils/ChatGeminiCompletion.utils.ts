@@ -108,6 +108,33 @@ export class ChatGeminiCompletionUtils {
     );
   }
 
+  private isTransientUnavailableError(error: any): boolean {
+    const status = error?.status ?? error?.code ?? error?.error?.code;
+    if (status === 503 || status === '503') return true;
+    const message = String(error?.message ?? '').toLowerCase();
+    return (
+      message.includes('503') ||
+      message.includes('unavailable') ||
+      message.includes('high demand') ||
+      message.includes('overloaded')
+    );
+  }
+
+  private getFallbackModel(primaryModel: string): string | null {
+    const configured = this.getEnv('GEMINI_FALLBACK_MODEL', '').trim();
+    if (configured) {
+      return configured !== primaryModel ? configured : null;
+    }
+    return primaryModel === 'gemini-2.5-flash-lite'
+      ? 'gemini-2.5-flash'
+      : 'gemini-2.5-flash-lite';
+  }
+
+  private async delay(ms: number): Promise<void> {
+    if (ms <= 0) return;
+    await new Promise((resolve) => setTimeout(resolve, ms));
+  }
+
   private cleanGeminiJson(str: string): string {
     if (!str) return '';
     str = str.replace(/```json|```/g, '').trim();
@@ -150,15 +177,21 @@ export class ChatGeminiCompletionUtils {
       700,
     );
     const maxOutputTokens = options?.maxOutputTokens ?? defaultMaxTokens;
+    const rawDelay = Number(this.getEnv('GEMINI_RETRY_DELAY_MS', '600'));
+    const retryDelayMs =
+      Number.isFinite(rawDelay) && rawDelay >= 0 ? Math.floor(rawDelay) : 600;
 
-    try {
-      const result = await this.client.models.generateContent({
-        model: modelName,
+    const client = this.client;
+    const invokeModel = async (
+      targetModel: string,
+    ): Promise<GeminiCompletionMetaResult> => {
+      const result = await client.models.generateContent({
+        model: targetModel,
         contents,
         config: {
           ...(systemPrompt ? { systemInstruction: systemPrompt.trim() } : {}),
           maxOutputTokens,
-          thinkingConfig: this.buildThinkingConfig(modelName),
+          thinkingConfig: this.buildThinkingConfig(targetModel),
           ...(options?.expectJson
             ? { responseMimeType: 'application/json' }
             : {}),
@@ -187,26 +220,60 @@ export class ChatGeminiCompletionUtils {
       return {
         content,
         safetyRatings,
-        modelUsed: modelName,
+        modelUsed: targetModel,
         isError: false,
       };
+    };
+
+    let activeModel = modelName;
+
+    try {
+      try {
+        return await invokeModel(modelName);
+      } catch (firstError: any) {
+        if (!this.isTransientUnavailableError(firstError)) {
+          throw firstError;
+        }
+
+        this.logger.warnMessage(
+          `Gemini 503 UNAVAILABLE en ${modelName}. Reintentando en ${retryDelayMs}ms...`,
+          'Gemini',
+        );
+        await this.delay(retryDelayMs);
+
+        try {
+          return await invokeModel(modelName);
+        } catch (retryError: any) {
+          const fallbackModel = this.getFallbackModel(modelName);
+          if (!this.isTransientUnavailableError(retryError) || !fallbackModel) {
+            throw retryError;
+          }
+
+          this.logger.warnMessage(
+            `Gemini sigue saturado en ${modelName} (503). Usando modelo de respaldo: ${fallbackModel}`,
+            'Gemini',
+          );
+          activeModel = fallbackModel;
+          return await invokeModel(fallbackModel);
+        }
+      }
     } catch (error: any) {
       if (this.isRateLimitError(error)) {
         this.logger.warnMessage(
-          `Gemini Free Tier rate limit alcanzado (429 / RESOURCE_EXHAUSTED) [model=${modelName}]: ${error?.message ?? 'sin detalle'}`,
+          `Gemini Free Tier rate limit alcanzado (429 / RESOURCE_EXHAUSTED) [model=${activeModel}]: ${error?.message ?? 'sin detalle'}`,
           'Gemini',
         );
         return {
           content: this.i18n.t('message.ai_rate_limit_exceeded'),
           safetyRatings: [],
-          modelUsed: modelName,
+          modelUsed: activeModel,
           isError: true,
           isRateLimited: true,
         };
       }
 
       this.logger.errorMessage(
-        `Error con Gemini Completion API [model=${modelName}]: ${error?.message ?? 'sin detalle'}`,
+        `Error con Gemini Completion API [model=${activeModel}]: ${error?.message ?? 'sin detalle'}`,
         undefined,
         'Gemini',
       );
@@ -214,7 +281,7 @@ export class ChatGeminiCompletionUtils {
       return {
         content: this.i18n.t('message.error_when_returning_ai_result'),
         safetyRatings: [],
-        modelUsed: modelName,
+        modelUsed: activeModel,
         isError: true,
       };
     }
