@@ -57,4 +57,16 @@ describe('rag use cases', () => {
       new RagIngestUseCase(embeddings, store).upsert('doc1', 'texto'),
     ).rejects.toBeInstanceOf(RagUnavailableError);
   });
+
+  it('devuelve lista vacía sin romper el chat si falla el proveedor de embeddings', async () => {
+    const store = new InMemoryVectorStore();
+    const failingEmbeddings: EmbeddingProviderPort = {
+      embed: () => Promise.reject(new Error('provider unavailable')),
+    };
+
+    const results = await new RagQueryUseCase(failingEmbeddings, store).search(
+      'Lima',
+    );
+    expect(results).toEqual([]);
+  });
 });

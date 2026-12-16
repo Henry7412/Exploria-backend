@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 
 import {
   EMBEDDING_PROVIDER,
@@ -11,6 +11,8 @@ import {
 
 @Injectable()
 export class RagQueryUseCase {
+  private readonly logger = new Logger(RagQueryUseCase.name);
+
   constructor(
     @Inject(EMBEDDING_PROVIDER)
     private readonly embeddings: EmbeddingProviderPort,
@@ -23,7 +25,15 @@ export class RagQueryUseCase {
       return [];
     }
 
-    const vector = await this.embeddings.embed(query);
-    return this.vectorStore.search(vector, k);
+    try {
+      const vector = await this.embeddings.embed(query);
+      return await this.vectorStore.search(vector, k);
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : String(error);
+      this.logger.warn(
+        `Error al consultar RAG (se continúa sin contexto): ${msg}`,
+      );
+      return [];
+    }
   }
 }

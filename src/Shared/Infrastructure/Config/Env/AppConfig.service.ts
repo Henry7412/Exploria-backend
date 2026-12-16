@@ -31,8 +31,13 @@ export class AppConfigService {
     return this.isProduction ? 100 : 1000;
   }
 
-  get openai() {
-    return { apiKey: this.config.get('OPENAI_API_KEY', { infer: true }) };
+  get gemini() {
+    return {
+      apiKey: this.config.get('GEMINI_API_KEY', { infer: true })?.trim() ?? '',
+      embeddingModel:
+        this.config.get('GEMINI_EMBEDDING_MODEL', { infer: true }) ||
+        'gemini-embedding-001',
+    };
   }
 
   get chat() {

@@ -64,17 +64,21 @@ export class EnvironmentVariables {
   // Proveedores externos
   @IsOptional()
   @IsString()
+  GEMINI_API_KEY?: string;
+
+  @IsOptional()
+  @IsString()
   GEMINI_MODEL?: string;
+
+  @IsOptional()
+  @IsString()
+  GEMINI_EMBEDDING_MODEL?: string;
 
   @IsOptional()
   @Type(() => Number)
   @IsInt()
   @Min(1)
   CHAT_HISTORY_LIMIT?: number;
-
-  @IsOptional()
-  @IsString()
-  OPENAI_API_KEY?: string;
 
   @IsOptional()
   @IsString()

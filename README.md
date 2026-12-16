@@ -17,7 +17,7 @@ src/
 │   ├── notifications/   # Creación de notificaciones de usuario
 │   ├── packages/        # Catálogo y gestión de paquetes de créditos
 │   ├── plans/           # Catálogo de planes disponibles
-│   ├── rag/             # Ingesta y búsqueda vectorial (OpenAI Embeddings + RediSearch)
+│   ├── rag/             # Ingesta y búsqueda vectorial (Gemini Embeddings + RediSearch)
 │   ├── subscriptions/   # Solicitud, aprobación/cancelación y cron de vencimientos
 │   └── users/           # Perfil de usuario y foto en S3
 └── Shared/
