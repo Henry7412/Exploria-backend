@@ -6,7 +6,7 @@ import { ChatBotRepository } from '@/Application/Landing/ChatBot/Infrastructure/
 import { StoreChatBotController } from '@/Application/Landing/ChatBot/Infrastructure/Controllers/StoreChatBot.controller';
 import { UsersModule } from '@/modules/users/users.module';
 import { CreditsSchema } from '@/Shared/Domain/Schemas/Credits.schema';
-import { SubscriptionsSchema } from '@/Shared/Domain/Schemas/Subscriptions.schema';
+import { SubscriptionsSchema } from '@/modules/subscriptions/infrastructure/persistence/subscriptions.schema';
 import { UserSchema } from '@/modules/users/infrastructure/persistence/user.schema';
 import { ChatSchema } from '@/Shared/Domain/Schemas/Chat.schema';
 import { StoreChatBotUseCase } from '@/Application/Landing/ChatBot/Application/Post/StoreChatBot.useCase';

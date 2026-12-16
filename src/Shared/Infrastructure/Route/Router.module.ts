@@ -7,9 +7,8 @@ import { CreditsModule } from '@/Application/Landing/Credits/Credits.module';
 import { BackOfficeCreditsModule } from '@/Application/BackOffice/Credits/BackOfficeCredits.module';
 import { PackagesModule } from '@/modules/packages/packages.module';
 import { NotificationsModule } from '@/modules/notifications/notifications.module';
-import { PlanModule } from '@/Application/BackOffice/Plan/Plan.module';
-import { SubscriptionsModule } from '@/Application/BackOffice/Subscriptions/Subscriptions.module';
-import { LandingPlanModule } from '@/Application/Landing/Plan/LandingPlan.module';
+import { PlansModule } from '@/modules/plans/plans.module';
+import { SubscriptionsModule } from '@/modules/subscriptions/subscriptions.module';
 import { RagModule } from '@/Application/Landing/Rag/Rag.module';
 import { WhatsAppModule } from '@/Application/Landing/WhatsApp/WhatsApp.module';
 
@@ -25,9 +24,8 @@ import { WhatsAppModule } from '@/Application/Landing/WhatsApp/WhatsApp.module';
       { path: 'api/v1', module: BackOfficeCreditsModule },
       { path: 'api/v1', module: PackagesModule },
       { path: 'api/v1', module: NotificationsModule },
-      { path: 'api/v1', module: PlanModule },
+      { path: 'api/v1', module: PlansModule },
       { path: 'api/v1', module: SubscriptionsModule },
-      { path: 'api/v1', module: LandingPlanModule },
       { path: 'api/v1', module: RagModule },
       { path: 'api/v1', module: WhatsAppModule },
     ]),

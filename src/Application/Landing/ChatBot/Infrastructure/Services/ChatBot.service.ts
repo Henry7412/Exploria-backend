@@ -30,7 +30,7 @@ import { PerspectiveService } from '@/Shared/Infrastructure/Interceptor/GeminiIn
 import { CreditsRepository } from '@/Application/Landing/Credits/Infrastructure/Repositories/Credits.repository';
 import { GeminiService } from '@/Shared/Infrastructure/Common/Gemini/Service/Gemini.service';
 import { ChatPaginationDto } from '@/Application/Landing/ChatBot/Infrastructure/Dto/ChatPagination.dto';
-import { CREDIT_COSTS } from '@/Application/BackOffice/Subscriptions/Infrastructure/Strategy/Subscription.strategy';
+import { CREDIT_COSTS } from '@/modules/credits/domain/creditCosts';
 import { RecommendationDto } from '@/Application/Landing/ChatBot/Infrastructure/Dto/Recommendation.dto';
 import { UserProfile } from '@/Shared/Infrastructure/Common/Gemini/Type/UserProfile';
 import { Logger } from '@/Shared/Infrastructure/Logger/Logger';

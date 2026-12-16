@@ -13,9 +13,8 @@ import { CreditsModule } from '@/Application/Landing/Credits/Credits.module';
 import { BackOfficeCreditsModule } from '@/Application/BackOffice/Credits/BackOfficeCredits.module';
 import { PackagesModule } from '@/modules/packages/packages.module';
 import { NotificationsModule } from '@/modules/notifications/notifications.module';
-import { PlanModule } from '@/Application/BackOffice/Plan/Plan.module';
-import { SubscriptionsModule } from '@/Application/BackOffice/Subscriptions/Subscriptions.module';
-import { LandingPlanModule } from '@/Application/Landing/Plan/LandingPlan.module';
+import { PlansModule } from '@/modules/plans/plans.module';
+import { SubscriptionsModule } from '@/modules/subscriptions/subscriptions.module';
 import { RagModule } from '@/Application/Landing/Rag/Rag.module';
 import { WhatsAppModule } from '@/Application/Landing/WhatsApp/WhatsApp.module';
 import { HealthController } from '@/Shared/Infrastructure/Health/Health.controller';
@@ -37,9 +36,8 @@ import { HealthController } from '@/Shared/Infrastructure/Health/Health.controll
     BackOfficeCreditsModule,
     PackagesModule,
     NotificationsModule,
-    PlanModule,
+    PlansModule,
     SubscriptionsModule,
-    LandingPlanModule,
     RagModule,
     WhatsAppModule,
   ],

@@ -5,7 +5,7 @@ import { CreditsStrategy } from '@/Application/BackOffice/Credits/Infrastructure
 
 import { CreditsSchema } from '@/Shared/Domain/Schemas/Credits.schema';
 import { PackagesSchema } from '@/modules/packages/infrastructure/persistence/packages.schema';
-import { SubscriptionsSchema } from '@/Shared/Domain/Schemas/Subscriptions.schema';
+import { SubscriptionsSchema } from '@/modules/subscriptions/infrastructure/persistence/subscriptions.schema';
 import { UserSchema } from '@/modules/users/infrastructure/persistence/user.schema';
 import { GetCreditsController } from '@/Application/BackOffice/Credits/Infrastructure/Controllers/GetCredits.controller';
 import { UpdateCreditsPaidController } from '@/Application/BackOffice/Credits/Infrastructure/Controllers/UpdateCreditsPaid.controller';
@@ -21,8 +21,6 @@ import { UsersModule } from '@/modules/users/users.module';
 import { CreditsModule } from '@/Application/Landing/Credits/Credits.module';
 import { PackagesModule } from '@/modules/packages/packages.module';
 import { NotificationsModule } from '@/modules/notifications/notifications.module';
-import { PlanModule } from '@/Application/BackOffice/Plan/Plan.module';
-import { SubscriptionsModule } from '@/Application/BackOffice/Subscriptions/Subscriptions.module';
 
 @Module({
   imports: [
@@ -32,10 +30,8 @@ import { SubscriptionsModule } from '@/Application/BackOffice/Subscriptions/Subs
       { name: 'Subscriptions', schema: SubscriptionsSchema },
       { name: 'Packages', schema: PackagesSchema },
     ]),
-    forwardRef(() => PlanModule),
     UsersModule,
     forwardRef(() => CreditsModule),
-    forwardRef(() => SubscriptionsModule),
     PackagesModule,
     NotificationsModule,
   ],
