@@ -1,98 +1,71 @@
-<p align="center">
-  <a href="http://nestjs.com/" target="blank"><img src="https://nestjs.com/img/logo-small.svg" width="120" alt="Nest Logo" /></a>
-</p>
+# ExplorIA API
 
-[circleci-image]: https://img.shields.io/circleci/build/github/nestjs/nest/master?token=abc123def456
-[circleci-url]: https://circleci.com/gh/nestjs/nest
+Backend en **NestJS 11 + Fastify**, **MongoDB (Mongoose)** y **Redis Stack (caché, colas y búsqueda vectorial RAG)**.
 
-  <p align="center">A progressive <a href="http://nodejs.org" target="_blank">Node.js</a> framework for building efficient and scalable server-side applications.</p>
-    <p align="center">
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/v/@nestjs/core.svg" alt="NPM Version" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/l/@nestjs/core.svg" alt="Package License" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/dm/@nestjs/common.svg" alt="NPM Downloads" /></a>
-<a href="https://circleci.com/gh/nestjs/nest" target="_blank"><img src="https://img.shields.io/circleci/build/github/nestjs/nest/master" alt="CircleCI" /></a>
-<a href="https://discord.gg/G7Qnnhy" target="_blank"><img src="https://img.shields.io/badge/discord-online-brightgreen.svg" alt="Discord"/></a>
-<a href="https://opencollective.com/nest#backer" target="_blank"><img src="https://opencollective.com/nest/backers/badge.svg" alt="Backers on Open Collective" /></a>
-<a href="https://opencollective.com/nest#sponsor" target="_blank"><img src="https://opencollective.com/nest/sponsors/badge.svg" alt="Sponsors on Open Collective" /></a>
-  <a href="https://paypal.me/kamilmysliwiec" target="_blank"><img src="https://img.shields.io/badge/Donate-PayPal-ff3f59.svg" alt="Donate us"/></a>
-    <a href="https://opencollective.com/nest#sponsor"  target="_blank"><img src="https://img.shields.io/badge/Support%20us-Open%20Collective-41B883.svg" alt="Support us"></a>
-  <a href="https://twitter.com/nestframework" target="_blank"><img src="https://img.shields.io/twitter/follow/nestframework.svg?style=social&label=Follow" alt="Follow us on Twitter"></a>
-</p>
-  <!--[![Backers on Open Collective](https://opencollective.com/nest/backers/badge.svg)](https://opencollective.com/nest#backer)
-  [![Sponsors on Open Collective](https://opencollective.com/nest/sponsors/badge.svg)](https://opencollective.com/nest#sponsor)-->
+## Arquitectura
 
-## Description
+Monolito modular con **Arquitectura Hexagonal / Clean pragmática** en **3 carpetas por módulo** y convención **camelCase**:
 
-[Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
-
-## Project setup
-
-```bash
-$ pnpm install
+```text
+src/
+├── main.ts
+├── app.module.ts
+├── modules/
+│   ├── auth/            # Registro, login JWT, recuperación de contraseña
+│   ├── chatbot/         # Chat conversacional, recomendaciones IA, STT/TTS, imágenes y métricas
+│   ├── credits/         # Compra, aprobación/cancelación y consumo atómico de créditos
+│   ├── notifications/   # Creación de notificaciones de usuario
+│   ├── packages/        # Catálogo y gestión de paquetes de créditos
+│   ├── plans/           # Catálogo de planes disponibles
+│   ├── rag/             # Ingesta y búsqueda vectorial (OpenAI Embeddings + RediSearch)
+│   ├── subscriptions/   # Solicitud, aprobación/cancelación y cron de vencimientos
+│   └── users/           # Perfil de usuario y foto en S3
+└── Shared/
+    ├── Domain/          # Errores base (DomainError) y enums compartidos
+    └── Infrastructure/  # Config tipada (AppConfigService), filtros HTTP, guards, i18n, Gemini, S3, Speech
 ```
 
-## Compile and run the project
+### Estructura de cada módulo
 
-```bash
-# development
-$ pnpm run start
-
-# watch mode
-$ pnpm run start:dev
-
-# production mode
-$ pnpm run start:prod
+```text
+src/modules/<modulo>/
+├── domain/              # Entidades, reglas puras, errores de dominio y puertos (Symbol + interface)
+├── application/         # Casos de uso (lógica real) + tests unitarios con puertos en memoria
+├── infrastructure/      # Adaptadores: http/ (controllers + DTOs), persistence/ (Mongoose), storage/, ai/, cron/
+└── <modulo>.module.ts   # Inyección de dependencias; exporta solo puertos o casos de uso públicos
 ```
 
-## Run tests
+### Reglas de dependencia (verificadas por ESLint)
+- **`domain/`**: no puede importar `@nestjs/*`, `mongoose`, `application/` ni `infrastructure/`.
+- **`application/`**: depende solo de `domain/` (y puertos/casos de uso exportados de otros módulos); nunca importa `infrastructure/` ni `mongoose`.
+- **`infrastructure/`**: implementa los puertos de `domain/` y expone HTTP/cron.
+- **Errores de dominio**: los casos de uso lanzan subclases de `DomainError`; `DomainErrorFilter` los traduce a respuestas HTTP + i18n.
+- **Configuración**: centralizada y validada al arrancar en `AppConfigService` (`src/Shared/Infrastructure/Config/Env/`).
 
+## Entorno local
+
+### 1. Levantar MongoDB y Redis Stack
 ```bash
-# unit tests
-$ pnpm run test
+docker compose up -d
+```
+- MongoDB: `localhost:27018` (`exploria_db`)
+- Redis Stack (con RediSearch para RAG): `localhost:6379` (UI RedisInsight en `http://localhost:8001`)
 
-# e2e tests
-$ pnpm run test:e2e
+### 2. Variables de entorno y credenciales
+1. Copia `.env.example` a `.env` y completa tus claves.
+2. Para Google Speech-to-Text / Text-to-Speech, coloca el JSON de cuenta de servicio en `secrets/SpeechToText.json` (ignorado por git y Docker) o define `GOOGLE_APPLICATION_CREDENTIALS` en `.env`.
 
-# test coverage
-$ pnpm run test:cov
+### 3. Instalar y ejecutar
+```bash
+pnpm install
+pnpm run start:dev
 ```
 
-## Deployment
-
-When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.
-
-If you are looking for a cloud-based platform to deploy your NestJS application, check out [Mau](https://mau.nestjs.com), our official platform for deploying NestJS applications on AWS. Mau makes deployment straightforward and fast, requiring just a few simple steps:
+## Comandos principales
 
 ```bash
-$ pnpm install -g @nestjs/mau
-$ mau deploy
+pnpm run build      # Compila NestJS + resuelve alias @/
+pnpm run test       # Ejecuta todos los tests unitarios (sin depender de Mongo/Redis)
+pnpm run lint       # ESLint (incluye reglas de arquitectura en src/modules)
+pnpm run start:prod # Ejecuta dist/main
 ```
-
-With Mau, you can deploy your application in just a few clicks, allowing you to focus on building features rather than managing infrastructure.
-
-## Resources
-
-Check out a few resources that may come in handy when working with NestJS:
-
-- Visit the [NestJS Documentation](https://docs.nestjs.com) to learn more about the framework.
-- For questions and support, please visit our [Discord channel](https://discord.gg/G7Qnnhy).
-- To dive deeper and get more hands-on experience, check out our official video [courses](https://courses.nestjs.com/).
-- Deploy your application to AWS with the help of [NestJS Mau](https://mau.nestjs.com) in just a few clicks.
-- Visualize your application graph and interact with the NestJS application in real-time using [NestJS Devtools](https://devtools.nestjs.com).
-- Need help with your project (part-time to full-time)? Check out our official [enterprise support](https://enterprise.nestjs.com).
-- To stay in the loop and get updates, follow us on [X](https://x.com/nestframework) and [LinkedIn](https://linkedin.com/company/nestjs).
-- Looking for a job, or have a job to offer? Check out our official [Jobs board](https://jobs.nestjs.com).
-
-## Support
-
-Nest is an MIT-licensed open source project. It can grow thanks to the sponsors and support by the amazing backers. If you'd like to join them, please [read more here](https://docs.nestjs.com/support).
-
-## Stay in touch
-
-- Author - [Kamil Myśliwiec](https://twitter.com/kammysliwiec)
-- Website - [https://nestjs.com](https://nestjs.com/)
-- Twitter - [@nestframework](https://twitter.com/nestframework)
-
-## License
-
-Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
