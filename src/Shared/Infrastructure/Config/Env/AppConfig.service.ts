@@ -40,8 +40,7 @@ export class AppConfigService {
       geminiModel:
         this.config.get('GEMINI_MODEL', { infer: true }) ||
         'gemini-3.5-flash-lite',
-      historyLimit:
-        this.config.get('CHAT_HISTORY_LIMIT', { infer: true }) ?? 6,
+      historyLimit: this.config.get('CHAT_HISTORY_LIMIT', { infer: true }) ?? 6,
     };
   }
 

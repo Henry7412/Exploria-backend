@@ -10,7 +10,6 @@ import { AppModule } from '@/app.module';
 import { AdapterConfigMain } from '@/Shared/Infrastructure/Config/AdapterConfig.main';
 import { AppConfigService } from '@/Shared/Infrastructure/Config/Env/AppConfig.service';
 
-
 async function bootstrap(): Promise<void> {
   const logger = new Logger('Bootstrap');
 

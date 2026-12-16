@@ -10,10 +10,7 @@ function resolveGoogleCredentialsPath(): string | undefined {
   if (process.env.GOOGLE_APPLICATION_CREDENTIALS) {
     return process.env.GOOGLE_APPLICATION_CREDENTIALS;
   }
-  const localPath = path.resolve(
-    process.cwd(),
-    'secrets/SpeechToText.json',
-  );
+  const localPath = path.resolve(process.cwd(), 'secrets/SpeechToText.json');
   if (fs.existsSync(localPath)) {
     return localPath;
   }
