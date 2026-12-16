@@ -2,19 +2,25 @@ import { Injectable, InternalServerErrorException } from '@nestjs/common';
 import { firstValueFrom } from 'rxjs';
 import { HttpService } from '@nestjs/axios';
 
+import { AppConfigService } from '@/Shared/Infrastructure/Config/Env/AppConfig.service';
+
 @Injectable()
 export class WhatsAppSenderService {
-  constructor(private readonly http: HttpService) {}
+  constructor(
+    private readonly http: HttpService,
+    private readonly config: AppConfigService,
+  ) {}
 
-  private apiVersion = process.env.WHATSAPP_API_VERSION || 'v24.0';
+  private get apiVersion(): string {
+    return this.config.whatsapp.apiVersion;
+  }
 
   private toDigitsE164(to: string): string {
     return String(to ?? '').replace(/\D/g, '');
   }
 
   async sendText(to: string, text: string) {
-    const phoneNumberId = process.env.WHATSAPP_PHONE_NUMBER_ID;
-    const token = process.env.WHATSAPP_TOKEN;
+    const { phoneNumberId, token } = this.config.whatsapp;
 
     if (!phoneNumberId) {
       throw new InternalServerErrorException(
@@ -63,8 +69,7 @@ export class WhatsAppSenderService {
     bodyText: string,
     tags: string[],
   ) {
-    const phoneNumberId = process.env.WHATSAPP_PHONE_NUMBER_ID;
-    const token = process.env.WHATSAPP_TOKEN;
+    const { phoneNumberId, token } = this.config.whatsapp;
 
     if (!phoneNumberId)
       throw new InternalServerErrorException(
@@ -123,8 +128,7 @@ export class WhatsAppSenderService {
     bodyText: string,
     actions: string[],
   ) {
-    const phoneNumberId = process.env.WHATSAPP_PHONE_NUMBER_ID;
-    const token = process.env.WHATSAPP_TOKEN;
+    const { phoneNumberId, token } = this.config.whatsapp;
 
     if (!phoneNumberId)
       throw new InternalServerErrorException(

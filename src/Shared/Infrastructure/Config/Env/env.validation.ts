@@ -1,0 +1,137 @@
+import { plainToInstance, Type } from 'class-transformer';
+import {
+  IsIn,
+  IsInt,
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+  Max,
+  Min,
+  validateSync,
+} from 'class-validator';
+
+/**
+ * Variables de entorno de la aplicación.
+ * - Sin `@IsOptional`: obligatorias; si faltan, la app NO arranca.
+ * - Con `@IsOptional`: se les aplica el valor por defecto en AppConfigService.
+ */
+export class EnvironmentVariables {
+  @IsOptional()
+  @IsIn(['development', 'production', 'test'])
+  NODE_ENV?: string;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(65535)
+  PORT?: number;
+
+  // MongoDB
+  @IsString()
+  @IsNotEmpty()
+  CLUSTER_URI_MONGO: string;
+
+  @IsString()
+  @IsNotEmpty()
+  CLUSTER_DB_NAME_MONGO: string;
+
+  // Redis
+  @IsString()
+  @IsNotEmpty()
+  CLUSTER_HOST_REDIS: string;
+
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(65535)
+  REDIS_DB_PORT: number;
+
+  @IsOptional()
+  @IsString()
+  REDIS_PASSWORD?: string;
+
+  // JWT
+  @IsString()
+  @IsNotEmpty()
+  HASH_JWT_AUTH: string;
+
+  // Auth / reset password
+  @IsOptional()
+  @IsString()
+  FRONTEND_URL?: string;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  PASSWORD_RESET_TTL_MINUTES?: number;
+
+  // SMTP
+  @IsOptional()
+  @IsString()
+  SMTP_HOST?: string;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  SMTP_PORT?: number;
+
+  @IsOptional()
+  @IsString()
+  SMTP_USER?: string;
+
+  @IsOptional()
+  @IsString()
+  SMTP_PASS?: string;
+
+  @IsOptional()
+  @IsString()
+  SMTP_FROM?: string;
+
+  // WhatsApp
+  @IsOptional()
+  @IsString()
+  WHATSAPP_VERIFY_TOKEN?: string;
+
+  @IsOptional()
+  @IsString()
+  WHATSAPP_PHONE_NUMBER_ID?: string;
+
+  @IsOptional()
+  @IsString()
+  WHATSAPP_API_VERSION?: string;
+
+  @IsOptional()
+  @IsString()
+  WHATSAPP_ALLOWED_TO?: string;
+
+  @IsOptional()
+  @IsString()
+  WHATSAPP_TOKEN?: string;
+}
+
+export function validateEnv(
+  config: Record<string, unknown>,
+): EnvironmentVariables {
+  const validated = plainToInstance(EnvironmentVariables, config, {
+    enableImplicitConversion: false,
+  });
+
+  const errors = validateSync(validated, {
+    skipMissingProperties: false,
+    whitelist: false,
+  });
+
+  if (errors.length > 0) {
+    const details = errors
+      .map(
+        (e) =>
+          `  - ${e.property}: ${Object.values(e.constraints ?? {}).join(', ')}`,
+      )
+      .join('\n');
+    throw new Error(`Configuración de entorno inválida:\n${details}`);
+  }
+
+  return validated;
+}

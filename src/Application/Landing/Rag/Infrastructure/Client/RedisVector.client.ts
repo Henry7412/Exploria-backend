@@ -1,19 +1,17 @@
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import Redis from 'ioredis';
 
+import { AppConfigService } from '@/Shared/Infrastructure/Config/Env/AppConfig.service';
+
 @Injectable()
 export class RedisVectorClient implements OnModuleInit {
   private readonly logger = new Logger(RedisVectorClient.name);
   readonly redis: Redis;
   isVectorEnabled = false;
 
-  constructor() {
-    this.redis = new Redis({
-      host: process.env.CLUSTER_HOST_REDIS || '127.0.0.1',
-      port: Number(process.env.REDIS_DB_PORT) || 6379,
-      password: process.env.REDIS_PASSWORD || undefined,
-      lazyConnect: true,
-    });
+  constructor(config: AppConfigService) {
+    const { host, port, password } = config.redis;
+    this.redis = new Redis({ host, port, password, lazyConnect: true });
     this.redis.on('error', (err) => {
       this.logger.warn(`RedisVector connection error: ${err.message}`);
     });

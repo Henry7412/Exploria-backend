@@ -18,6 +18,7 @@ import { ForgotPasswordDto } from '@/Application/Common/Auth/Infrastructure/Dto/
 import { ResetPasswordDto } from '@/Application/Common/Auth/Infrastructure/Dto/ResetPassword.dto';
 import { MailService } from '@/Shared/Infrastructure/Mail/Mail.service';
 import { randomBytes } from 'crypto';
+import { AppConfigService } from '@/Shared/Infrastructure/Config/Env/AppConfig.service';
 
 @Injectable()
 export class AuthService {
@@ -27,6 +28,7 @@ export class AuthService {
     private readonly redisClientService: RedisClientService,
     private readonly i18n: I18nService,
     private readonly mailService: MailService,
+    private readonly config: AppConfigService,
   ) {}
 
   async registerUser(authRegisterDto: AuthRegisterDto) {
@@ -148,7 +150,8 @@ export class AuthService {
     }
 
     const token = randomBytes(32).toString('hex');
-    const ttlMinutes = Number(process.env.PASSWORD_RESET_TTL_MINUTES || 15);
+    const { passwordResetTtlMinutes: ttlMinutes, frontendUrl } =
+      this.config.auth;
     const key = `reset:${token}`;
 
     await this.redisClientService.createItem(
@@ -157,7 +160,7 @@ export class AuthService {
       ttlMinutes * 60,
     );
 
-    const link = `${process.env.FRONTEND_URL}/auth/reset-password?token=${token}`;
+    const link = `${frontendUrl}/auth/reset-password?token=${token}`;
 
     await this.mailService.sendPasswordReset(user.email, link);
 

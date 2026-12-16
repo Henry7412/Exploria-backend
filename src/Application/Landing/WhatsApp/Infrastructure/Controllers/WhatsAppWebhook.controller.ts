@@ -12,12 +12,14 @@ import { Types } from 'mongoose';
 
 import { WhatsAppSenderService } from '../Services/WhatsAppSender.service';
 import { ChatBotService } from '@/Application/Landing/ChatBot/Infrastructure/Services/ChatBot.service';
+import { AppConfigService } from '@/Shared/Infrastructure/Config/Env/AppConfig.service';
 
 @Controller('landing/webhooks/whatsapp')
 export class WhatsAppWebhookController {
   constructor(
     private readonly whatsappSender: WhatsAppSenderService,
     private readonly chatBotService: ChatBotService,
+    private readonly config: AppConfigService,
   ) {}
 
   @Get()
@@ -27,9 +29,10 @@ export class WhatsAppWebhookController {
     @Query('hub.challenge') challenge: string,
     @Res() reply: FastifyReply,
   ) {
-    const VERIFY_TOKEN = process.env.WHATSAPP_VERIFY_TOKEN ?? '';
+    const verifyToken = this.config.whatsapp.verifyToken;
 
-    if (mode === 'subscribe' && token === VERIFY_TOKEN) {
+    // Si el token no está configurado, nunca se acepta la verificación.
+    if (verifyToken && mode === 'subscribe' && token === verifyToken) {
       return reply
         .code(200)
         .header('content-type', 'text/plain')
@@ -52,10 +55,7 @@ export class WhatsAppWebhookController {
       const from: string | undefined = message?.from;
       if (!from) return { ok: true };
 
-      const allowedTo = (process.env.WHATSAPP_ALLOWED_TO ?? '').replace(
-        /\D/g,
-        '',
-      );
+      const allowedTo = this.config.whatsapp.allowedTo.replace(/\D/g, '');
       if (allowedTo && from !== allowedTo) return { ok: true };
 
       const deviceId = `wa_${from}`;
