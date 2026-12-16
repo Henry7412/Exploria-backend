@@ -1,6 +1,7 @@
 export type DomainErrorKind =
   | 'NOT_FOUND'
   | 'VALIDATION'
+  | 'UNAUTHORIZED'
   | 'FORBIDDEN'
   | 'CONFLICT';
 

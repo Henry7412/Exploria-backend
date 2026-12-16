@@ -1,6 +1,6 @@
 import { Module } from '@nestjs/common';
 import { RouterModule as Router } from '@nestjs/core';
-import { AuthModule } from '@/Application/Common/Auth/Auth.module';
+import { AuthModule } from '@/modules/auth/auth.module';
 import { UsersModule } from '@/modules/users/users.module';
 import { ChatBotModule } from '@/Application/Landing/ChatBot/ChatBot.module';
 import { CreditsModule } from '@/Application/Landing/Credits/Credits.module';

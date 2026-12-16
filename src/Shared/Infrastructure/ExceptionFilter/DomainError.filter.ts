@@ -16,6 +16,7 @@ const HTTP_BY_KIND: Record<DomainErrorKind, { status: number; error: string }> =
   {
     NOT_FOUND: { status: HttpStatus.NOT_FOUND, error: 'Not Found' },
     VALIDATION: { status: HttpStatus.BAD_REQUEST, error: 'Bad Request' },
+    UNAUTHORIZED: { status: HttpStatus.UNAUTHORIZED, error: 'Unauthorized' },
     FORBIDDEN: { status: HttpStatus.FORBIDDEN, error: 'Forbidden' },
     CONFLICT: { status: HttpStatus.CONFLICT, error: 'Conflict' },
   };

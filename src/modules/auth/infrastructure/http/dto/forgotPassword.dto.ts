@@ -1,13 +1,10 @@
-import { IsOptional } from 'class-validator';
 import { Transform } from 'class-transformer';
+import { IsEmail } from 'class-validator';
 
-export class AuthSignInDto {
-  @IsOptional()
+export class ForgotPasswordDto {
+  @IsEmail()
   @Transform(({ value }: { value: unknown }) =>
     typeof value === 'string' ? value.toLowerCase() : value,
   )
-  emailOrPhone?: string;
-
-  @IsOptional()
-  password: string;
+  email: string;
 }

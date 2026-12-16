@@ -1,7 +1,7 @@
 import { Module } from '@nestjs/common';
 import { ScheduleModule } from '@nestjs/schedule';
 import { JwtModule } from '@/Shared/Infrastructure/Jwt/Jwt.module';
-import { AuthModule } from '@/Application/Common/Auth/Auth.module';
+import { AuthModule } from '@/modules/auth/auth.module';
 import { EnvConfigModule } from '@/Shared/Infrastructure/Config/Env.main';
 import { RedisConfigMain } from '@/Shared/Infrastructure/Config/Redis/RedisConfig.main';
 import { I18nConfigMain } from '@/Shared/Infrastructure/Common/Language/I18nConfig.main';

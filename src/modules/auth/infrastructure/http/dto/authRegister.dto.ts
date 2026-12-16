@@ -1,5 +1,5 @@
-import { IsNotEmpty, IsOptional, MinLength } from 'class-validator';
 import { Transform } from 'class-transformer';
+import { IsNotEmpty, IsOptional, MinLength } from 'class-validator';
 
 export class AuthRegisterDto {
   @IsNotEmpty()
@@ -17,5 +17,5 @@ export class AuthRegisterDto {
   emailOrPhone?: string;
 
   @IsOptional()
-  password: string;
+  password?: string;
 }
