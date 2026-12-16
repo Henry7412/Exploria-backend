@@ -3,6 +3,7 @@ import {
   Controller,
   Get,
   Query,
+  UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
 import { Types } from 'mongoose';
@@ -10,7 +11,11 @@ import { I18nService } from 'nestjs-i18n';
 
 import { GetChatMetricsUseCase } from '@/modules/chatbot/application/useCases/getChatMetrics.useCase';
 import { ChatChannel } from '@/modules/chatbot/domain/chatTypes';
+import { UserRoleEnum } from '@/Shared/Domain/Enums/userRole.enum';
+import { Roles } from '@/Shared/Infrastructure/Decorator/Roles.decorator';
 import { SubscriptionGuardInterceptor } from '@/Shared/Infrastructure/Interceptor/GeminiInterceptor/SubscriptionGuardInterceptor';
+import { JwtAuthGuard } from '@/Shared/Infrastructure/Jwt/Guards/JwtAuth.guard';
+import { RolesGuard } from '@/Shared/Infrastructure/Jwt/Guards/Roles.guard';
 import { successResponse } from '@/Shared/Infrastructure/Response/Response.json';
 
 function parseDateOrThrow(value?: string): Date | undefined {
@@ -38,6 +43,8 @@ function parseObjectIdStringOrThrow(value?: string): string | undefined {
   return value;
 }
 
+@UseGuards(JwtAuthGuard, RolesGuard)
+@Roles(UserRoleEnum.ADMIN)
 @Controller('landing/chat/metrics')
 export class ChatMetricsController {
   constructor(

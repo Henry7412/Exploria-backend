@@ -134,17 +134,12 @@ export class SendChatMessageUseCase {
         : { id: null, names: 'Anonymous', lastNames: '', picture: null };
 
       if (actor?.id) {
-        const updatedCredit = await this.credits.consumeCreditDynamic(
-          {
-            _id: actor.id,
-            names: actor.names,
-            lastNames: actor.lastNames,
-            picturePath: actor.picturePath ?? '',
-          },
+        const hasCredits = await this.credits.hasAvailableCredits(
+          actor.id,
           CREDIT_COSTS.CHAT_SIMPLE,
         );
 
-        if (!updatedCredit) {
+        if (!hasCredits) {
           const soldOut = await this.chats.saveMessage({
             chatId: chat.id,
             role: 'system',
@@ -250,6 +245,19 @@ export class SendChatMessageUseCase {
         completion.modelUsed,
         this.chatConfig.geminiModel,
       );
+
+      // Solo se descuenta el crédito si la IA respondió sin error.
+      if (actor?.id && resolved) {
+        await this.credits.consumeCreditDynamic(
+          {
+            _id: actor.id,
+            names: actor.names,
+            lastNames: actor.lastNames,
+            picturePath: actor.picturePath ?? '',
+          },
+          CREDIT_COSTS.CHAT_SIMPLE,
+        );
+      }
 
       let content = completion.content;
 

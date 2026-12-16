@@ -3,6 +3,7 @@ import { PassportStrategy } from '@nestjs/passport';
 import { ExtractJwt, Strategy } from 'passport-jwt';
 
 import { AuthTokenPayload } from '@/modules/auth/domain/ports/tokenService.port';
+import { UserRoleEnum } from '@/Shared/Domain/Enums/userRole.enum';
 import { AppConfigService } from '@/Shared/Infrastructure/Config/Env/AppConfig.service';
 
 @Injectable()
@@ -19,6 +20,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     return {
       _id: payload.sub,
       emailOrPhone: payload.emailOrPhone,
+      role: payload.role ?? UserRoleEnum.USER,
     };
   }
 }

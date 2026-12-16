@@ -44,3 +44,4 @@ export class MessageDocument {
 }
 
 export const MessageSchema = SchemaFactory.createForClass(MessageDocument);
+MessageSchema.index({ chatId: 1, createdAt: -1 });

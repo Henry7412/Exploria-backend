@@ -86,17 +86,12 @@ export class GenerateRecommendationUseCase {
 
     const shouldChargeUser = Boolean(actor?.id && !chat?.businessPath);
     if (shouldChargeUser && actor) {
-      const updatedCredit = await this.credits.consumeCreditDynamic(
-        {
-          _id: actor.id,
-          names: actor.names,
-          lastNames: actor.lastNames,
-          picturePath: actor.picturePath ?? '',
-        },
+      const hasCredits = await this.credits.hasAvailableCredits(
+        actor.id,
         CREDIT_COSTS.PERSONALIZED_RECOMMENDATIONS,
       );
 
-      if (!updatedCredit) {
+      if (!hasCredits) {
         const soldOut = await this.chats.saveMessage({
           chatId: input.chatId,
           role: 'system',
@@ -176,6 +171,19 @@ export class GenerateRecommendationUseCase {
         ...rec,
         external: idx === 0 ? false : rec.external,
       }));
+
+      // Solo se descuenta el crédito cuando se generaron recomendaciones válidas.
+      if (shouldChargeUser && actor) {
+        await this.credits.consumeCreditDynamic(
+          {
+            _id: actor.id,
+            names: actor.names,
+            lastNames: actor.lastNames,
+            picturePath: actor.picturePath ?? '',
+          },
+          CREDIT_COSTS.PERSONALIZED_RECOMMENDATIONS,
+        );
+      }
 
       const savedMessage = await this.chats.saveMessage({
         chatId: input.chatId,

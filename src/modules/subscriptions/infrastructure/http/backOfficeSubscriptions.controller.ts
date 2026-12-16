@@ -15,12 +15,16 @@ import { MarkPlanPaidUseCase } from '@/modules/subscriptions/application/useCase
 import { MarkPlanPaidDto } from '@/modules/subscriptions/infrastructure/http/dto/markPlanPaid.dto';
 import { SubscriptionIdParamDto } from '@/modules/subscriptions/infrastructure/http/dto/subscriptionIdParam.dto';
 import { UserPlansPaginationQueryDto } from '@/modules/subscriptions/infrastructure/http/dto/userPlansPaginationQuery.dto';
+import { UserRoleEnum } from '@/Shared/Domain/Enums/userRole.enum';
 import { AuthDto } from '@/Shared/Infrastructure/Common/Dto/Auth.dto';
 import { GetAuth } from '@/Shared/Infrastructure/Decorator/Auth.decorator';
+import { Roles } from '@/Shared/Infrastructure/Decorator/Roles.decorator';
 import { JwtAuthGuard } from '@/Shared/Infrastructure/Jwt/Guards/JwtAuth.guard';
+import { RolesGuard } from '@/Shared/Infrastructure/Jwt/Guards/Roles.guard';
 import { successResponse } from '@/Shared/Infrastructure/Response/Response.json';
 
-@UseGuards(JwtAuthGuard)
+@UseGuards(JwtAuthGuard, RolesGuard)
+@Roles(UserRoleEnum.ADMIN)
 @Controller('back-office')
 export class BackOfficeSubscriptionsController {
   constructor(

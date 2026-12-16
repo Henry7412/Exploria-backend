@@ -54,6 +54,7 @@ export interface CreditsRepositoryPort {
     page: number,
     pageSize: number,
   ): Promise<{ items: CreditListRowView[]; total: number }>;
+  hasAvailableCredits(userId: string, quantity: number): Promise<boolean>;
   consumeCreditDynamic(
     actor: ConsumeCreditActor,
     quantity?: number,

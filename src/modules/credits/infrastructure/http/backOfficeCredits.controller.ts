@@ -16,10 +16,14 @@ import { MarkCreditPaidUseCase } from '@/modules/credits/application/useCases/ma
 import { CreditIdParamDto } from '@/modules/credits/infrastructure/http/dto/creditIdParam.dto';
 import { CreditPaginationQueryDto } from '@/modules/credits/infrastructure/http/dto/creditPaginationQuery.dto';
 import { MarkCreditPaidDto } from '@/modules/credits/infrastructure/http/dto/markCreditPaid.dto';
+import { UserRoleEnum } from '@/Shared/Domain/Enums/userRole.enum';
+import { Roles } from '@/Shared/Infrastructure/Decorator/Roles.decorator';
 import { JwtAuthGuard } from '@/Shared/Infrastructure/Jwt/Guards/JwtAuth.guard';
+import { RolesGuard } from '@/Shared/Infrastructure/Jwt/Guards/Roles.guard';
 import { successResponse } from '@/Shared/Infrastructure/Response/Response.json';
 
-@UseGuards(JwtAuthGuard)
+@UseGuards(JwtAuthGuard, RolesGuard)
+@Roles(UserRoleEnum.ADMIN)
 @Controller('back-office')
 export class BackOfficeCreditsController {
   constructor(

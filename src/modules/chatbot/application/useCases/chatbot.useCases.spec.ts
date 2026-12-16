@@ -162,6 +162,7 @@ describe('chatbot use cases', () => {
 
     const consumed: number[] = [];
     const credits = {
+      hasAvailableCredits: () => Promise.resolve(true),
       consumeCreditDynamic: (_a: unknown, qty: number) => {
         consumed.push(qty);
         return Promise.resolve({} as CreditEntity);
@@ -195,6 +196,46 @@ describe('chatbot use cases', () => {
     expect(consumed).toEqual([CREDIT_COSTS.CHAT_SIMPLE]);
     expect(metricsSaved).toHaveLength(1);
     expect(metricsSaved[0].resolved).toBe(true);
+  });
+
+  it('no descuenta créditos si la IA devuelve error', async () => {
+    const chats = new InMemoryChats();
+    const chat = await chats.createChat(actor, 'dev1');
+    const consumeSpy = jest.fn();
+
+    const send = new SendChatMessageUseCase(
+      chats,
+      {
+        create: () => Promise.resolve(),
+      } as unknown as ChatMetricsRepositoryPort,
+      {
+        analyzeToxicity: () => Promise.resolve(0),
+        completeChat: () =>
+          Promise.resolve({
+            content: 'Error temporal',
+            modelUsed: 'gemini-3.5-flash-lite',
+            isError: true,
+            isRateLimited: false,
+            safetyToxicityScore: 0,
+          }),
+        recommendTravelHighlights: () => Promise.resolve(null),
+      },
+      {} as ChatImageStoragePort,
+      {
+        hasAvailableCredits: () => Promise.resolve(true),
+        consumeCreditDynamic: consumeSpy,
+      } as unknown as CreditsRepositoryPort,
+      chatConfig,
+      { search: () => Promise.resolve([]) } as unknown as RagQueryUseCase,
+    );
+
+    await send.execute(actor, {
+      chatId: chat.id,
+      deviceId: 'dev1',
+      value: 'Hola',
+    });
+
+    expect(consumeSpy).not.toHaveBeenCalled();
   });
 
   it('bloquea mensajes tóxicos sin consumir créditos y rechaza chat ajeno', async () => {

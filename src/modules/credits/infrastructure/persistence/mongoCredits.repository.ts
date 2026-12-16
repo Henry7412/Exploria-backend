@@ -244,6 +244,28 @@ export class MongoCreditsRepository implements CreditsRepositoryPort {
     return { items, total };
   }
 
+  async hasAvailableCredits(
+    userId: string,
+    quantity: number,
+  ): Promise<boolean> {
+    if (!Types.ObjectId.isValid(userId)) return false;
+
+    const found = await this.model
+      .exists({
+        active: true,
+        quantity: { $gte: quantity },
+        userId: new Types.ObjectId(userId),
+        $or: [
+          { payment: PaymentStatusEnum.PAID },
+          { payment: { $exists: false } },
+          { payment: null },
+        ],
+      })
+      .exec();
+
+    return Boolean(found);
+  }
+
   async consumeCreditDynamic(
     actor: ConsumeCreditActor,
     quantity = 1,

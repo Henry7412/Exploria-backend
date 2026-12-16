@@ -2,6 +2,7 @@ import { Types } from 'mongoose';
 
 import { UserEntity } from '@/modules/users/domain/entities/user.entity';
 import { UserDocument } from '@/modules/users/infrastructure/persistence/user.schema';
+import { UserRoleEnum } from '@/Shared/Domain/Enums/userRole.enum';
 
 export type UserLean = UserDocument & { _id: Types.ObjectId };
 
@@ -29,6 +30,7 @@ export const toUserEntity = (doc: UserLean): UserEntity =>
     medicalConsiderations: doc.medicalConsiderations ?? null,
     voiceTones: doc.voiceTones ?? [],
     perspectives: doc.perspectives ?? [],
+    role: doc.role ?? UserRoleEnum.USER,
     active: doc.active,
     createdAt: doc.createdAt,
     updatedAt: doc.updatedAt ?? null,

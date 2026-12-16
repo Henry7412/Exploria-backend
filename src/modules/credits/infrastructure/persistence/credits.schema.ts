@@ -100,3 +100,4 @@ export class CreditsDocument {
 }
 
 export const CreditsSchema = SchemaFactory.createForClass(CreditsDocument);
+CreditsSchema.index({ userId: 1, active: 1, payment: 1 });

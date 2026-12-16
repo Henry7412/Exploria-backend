@@ -4,6 +4,7 @@ import { InterestEnum } from '@/Shared/Infrastructure/Common/Enum/Interest.enum'
 import { LanguagesEnum } from '@/Shared/Infrastructure/Common/Enum/Languages.enum';
 import { ProfessionalViewEnum } from '@/Shared/Infrastructure/Common/Enum/ProfessionalView.enum';
 import { VoiceToneEnum } from '@/Shared/Infrastructure/Common/Enum/VoiceTone.enum';
+import { UserRoleEnum } from '@/Shared/Domain/Enums/userRole.enum';
 
 export type User = HydratedDocument<UserDocument>;
 
@@ -107,6 +108,9 @@ export class UserDocument {
 
   @Prop({ type: [String], enum: ProfessionalViewEnum, default: [] })
   perspectives: ProfessionalViewEnum[];
+
+  @Prop({ type: String, enum: UserRoleEnum, default: UserRoleEnum.USER })
+  role: UserRoleEnum;
 
   @Prop({ type: Boolean, default: true, index: true })
   active: boolean;

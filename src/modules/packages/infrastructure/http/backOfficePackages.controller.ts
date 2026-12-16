@@ -23,9 +23,12 @@ import { DisablePackageDto } from '@/modules/packages/infrastructure/http/dto/di
 import { PackageBodyDto } from '@/modules/packages/infrastructure/http/dto/packageBody.dto';
 import { PackageIdParamDto } from '@/modules/packages/infrastructure/http/dto/packageIdParam.dto';
 import { PackagePaginationQueryDto } from '@/modules/packages/infrastructure/http/dto/packagePaginationQuery.dto';
+import { UserRoleEnum } from '@/Shared/Domain/Enums/userRole.enum';
 import { AuthDto } from '@/Shared/Infrastructure/Common/Dto/Auth.dto';
 import { GetAuth } from '@/Shared/Infrastructure/Decorator/Auth.decorator';
+import { Roles } from '@/Shared/Infrastructure/Decorator/Roles.decorator';
 import { JwtAuthGuard } from '@/Shared/Infrastructure/Jwt/Guards/JwtAuth.guard';
+import { RolesGuard } from '@/Shared/Infrastructure/Jwt/Guards/Roles.guard';
 import { successResponse } from '@/Shared/Infrastructure/Response/Response.json';
 
 /**
@@ -33,7 +36,8 @@ import { successResponse } from '@/Shared/Infrastructure/Response/Response.json'
  * Importante: `packages-list` y `packages/:id` conservan el orden original
  * de rutas.
  */
-@UseGuards(JwtAuthGuard)
+@UseGuards(JwtAuthGuard, RolesGuard)
+@Roles(UserRoleEnum.ADMIN)
 @Controller('back-office')
 export class BackOfficePackagesController {
   constructor(

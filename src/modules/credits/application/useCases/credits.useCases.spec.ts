@@ -97,6 +97,9 @@ class InMemoryCredits implements CreditsRepositoryPort {
   listPaginatedWithOrderCode() {
     return Promise.resolve({ items: [], total: 0 });
   }
+  hasAvailableCredits() {
+    return Promise.resolve(true);
+  }
   consumeCreditDynamic(): Promise<CreditEntity> {
     throw new Error('not tested here');
   }

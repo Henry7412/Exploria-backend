@@ -69,3 +69,10 @@ pnpm run test       # Ejecuta todos los tests unitarios (sin depender de Mongo/R
 pnpm run lint       # ESLint (incluye reglas de arquitectura en src/modules)
 pnpm run start:prod # Ejecuta dist/main
 ```
+
+## Documentación OpenAPI (Swagger) y roles Admin
+- En desarrollo (`NODE_ENV !== 'production'`), Swagger UI está disponible en `http://localhost:3001/docs` (spec JSON en `/docs-json`).
+- Las rutas `/api/v1/back-office/*`, `/api/v1/landing/rag/upsert` y `/api/v1/landing/chat/metrics/*` requieren rol `ADMIN`. Para promover un usuario en Mongo local:
+```bash
+docker exec exploria_mongodb mongosh exploria_db --eval "db.users.updateOne({ email: 'tu@email.com' }, { \$set: { role: 'ADMIN' } })"
+```

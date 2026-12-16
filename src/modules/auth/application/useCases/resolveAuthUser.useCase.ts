@@ -9,6 +9,7 @@ import {
   USERS_REPOSITORY,
   UsersRepositoryPort,
 } from '@/modules/users/domain/ports/usersRepository.port';
+import { UserRoleEnum } from '@/Shared/Domain/Enums/userRole.enum';
 import { AppConfigService } from '@/Shared/Infrastructure/Config/Env/AppConfig.service';
 
 export interface CachedAuthUser {
@@ -19,6 +20,7 @@ export interface CachedAuthUser {
   phoneNumber: string | null;
   picture: string | null;
   picturePath: string | null;
+  role: UserRoleEnum;
 }
 
 @Injectable()
@@ -48,6 +50,7 @@ export class ResolveAuthUserUseCase {
       picture:
         user.picture && publicBase ? `${publicBase}/${user.picture}` : null,
       picturePath: user.picture,
+      role: user.role,
     };
 
     await this.cache.set(user.id, payload);

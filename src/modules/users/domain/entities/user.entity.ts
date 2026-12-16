@@ -1,3 +1,4 @@
+import { UserRoleEnum } from '@/Shared/Domain/Enums/userRole.enum';
 import { ProfessionalViewEnum } from '@/Shared/Infrastructure/Common/Enum/ProfessionalView.enum';
 import { VoiceToneEnum } from '@/Shared/Infrastructure/Common/Enum/VoiceTone.enum';
 
@@ -24,6 +25,7 @@ export interface UserProps {
   medicalConsiderations: string | null;
   voiceTones: VoiceToneEnum[];
   perspectives: ProfessionalViewEnum[];
+  role?: UserRoleEnum;
   active: boolean;
   createdAt: Date;
   updatedAt: Date | null;
@@ -99,6 +101,9 @@ export class UserEntity {
   }
   get subscriptionId(): string | null {
     return this.props.subscriptionId;
+  }
+  get role(): UserRoleEnum {
+    return this.props.role ?? UserRoleEnum.USER;
   }
   get active(): boolean {
     return this.props.active;
