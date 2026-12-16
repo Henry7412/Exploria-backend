@@ -4,7 +4,7 @@ import { MongooseModule } from '@nestjs/mongoose';
 import { SubscriptionCronService } from '@/Application/BackOffice/Subscriptions/CronJob/SubscriptionCron.service';
 import { SubscriptionsRepository } from '@/Application/BackOffice/Subscriptions/Infrastructure/Repositories/Subscriptions.repository';
 import { UserModule } from '@/Application/Common/User/User.module';
-import { NotificationsModule } from '@/Application/Insights/Notifications/Notifications.module';
+import { NotificationsModule } from '@/modules/notifications/notifications.module';
 import { SubscriptionsSchema } from '@/Shared/Domain/Schemas/Subscriptions.schema';
 
 import { PlanModule } from '../Plan/Plan.module';

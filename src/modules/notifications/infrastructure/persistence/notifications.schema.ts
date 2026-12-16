@@ -1,7 +1,7 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { HydratedDocument, Types } from 'mongoose';
 
-import { NotificationTypesEnum } from '@/Shared/Infrastructure/Common/Enum/NotificationTypes.enum';
+import { NotificationTypesEnum } from '@/Shared/Domain/Enums/notificationTypes.enum';
 
 export type Notifications = HydratedDocument<NotificationsDocument>;
 

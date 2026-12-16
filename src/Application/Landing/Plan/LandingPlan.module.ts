@@ -5,7 +5,7 @@ import { PlanModule } from '@/Application/BackOffice/Plan/Plan.module';
 import { SubscriptionsStrategy } from '@/Application/BackOffice/Plan/Strategies/Subscriptions.strategy';
 import { SubscriptionsModule } from '@/Application/BackOffice/Subscriptions/Subscriptions.module';
 import { UserModule } from '@/Application/Common/User/User.module';
-import { NotificationsModule } from '@/Application/Insights/Notifications/Notifications.module';
+import { NotificationsModule } from '@/modules/notifications/notifications.module';
 import { CreditsModule } from '@/Application/Landing/Credits/Credits.module';
 import { GetLandingPlansUseCase } from '@/Application/Landing/Plan/Application/Get/GetLandingPlans.useCase';
 import { PlanUserRequestUseCase } from '@/Application/Landing/Plan/Application/Post/PlanUserRequest.useCase';

@@ -1,13 +1,13 @@
 import { Injectable } from '@nestjs/common';
 
+import { CreateNotificationsUseCase } from '@/modules/notifications/application/useCases/createNotifications.useCase';
 import { AuthDto } from '@/Shared/Infrastructure/Common/Dto/Auth.dto';
-import { NotificationTypesEnum } from '@/Shared/Infrastructure/Common/Enum/NotificationTypes.enum';
-import { NotificationsRepository } from '@/Application/Insights/Notifications/Infrastructure/Repositories/Notifications.repository';
+import { NotificationTypesEnum } from '@/Shared/Domain/Enums/notificationTypes.enum';
 
 @Injectable()
 export class SubscriptionsStrategy {
   constructor(
-    private readonly notificationsRepository: NotificationsRepository,
+    private readonly createNotifications: CreateNotificationsUseCase,
   ) {}
 
   async notifyUserSubscription(
@@ -15,22 +15,18 @@ export class SubscriptionsStrategy {
     creditsToAdd: any,
     type: NotificationTypesEnum,
   ) {
-    const notification = {
-      type,
-      user: authDto._id,
-      read: false,
-      visible: true,
-      data: {
+    await this.createNotifications.execute([
+      {
+        type,
+        userId: authDto._id ? String(authDto._id) : null,
         message: `Se te han acreditado ${creditsToAdd} créditos en tu cuenta.`,
+        createdBy: {
+          names: authDto.names || '',
+          lastNames: authDto.lastNames || '',
+          picture: authDto.picturePath || '',
+        },
       },
-      createdBy: {
-        names: authDto.names || '',
-        lastNames: authDto.lastNames || '',
-        picture: authDto.picturePath || '',
-      },
-      createdAt: new Date(),
-    };
-    await this.notificationsRepository.bulkInsert([notification]);
+    ]);
   }
 
   readonly planLevels: Record<string, number> = {

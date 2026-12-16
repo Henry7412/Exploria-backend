@@ -1,12 +1,12 @@
 import { Injectable } from '@nestjs/common';
 
-import { NotificationTypesEnum } from '@/Shared/Infrastructure/Common/Enum/NotificationTypes.enum';
-import { NotificationsRepository } from '@/Application/Insights/Notifications/Infrastructure/Repositories/Notifications.repository';
+import { CreateNotificationsUseCase } from '@/modules/notifications/application/useCases/createNotifications.useCase';
+import { NotificationTypesEnum } from '@/Shared/Domain/Enums/notificationTypes.enum';
 
 @Injectable()
 export class CreditsStrategy {
   constructor(
-    private readonly notificationsRepository: NotificationsRepository,
+    private readonly createNotifications: CreateNotificationsUseCase,
   ) {}
 
   async notifyUserCredit(
@@ -14,22 +14,17 @@ export class CreditsStrategy {
     credits: number,
     type: NotificationTypesEnum,
   ) {
-    const notification = {
-      type,
-      user: user._id,
-      read: false,
-      visible: true,
-      data: {
+    await this.createNotifications.execute([
+      {
+        type,
+        userId: user._id ? String(user._id) : null,
         message: `Se te han acreditado ${credits} créditos en tu cuenta.`,
+        createdBy: {
+          names: user.names || '',
+          lastNames: user.lastNames || '',
+          picture: user.picture || '',
+        },
       },
-      createdBy: {
-        names: user.names || '',
-        lastNames: user.lastNames || '',
-        picture: user.picture || '',
-      },
-      createdAt: new Date(),
-    };
-
-    await this.notificationsRepository.bulkInsert([notification]);
+    ]);
   }
 }

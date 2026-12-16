@@ -13,7 +13,7 @@ import { PlansService } from '@/Application/BackOffice/Plan/Infrastructure/Servi
 import { SubscriptionsStrategy } from '@/Application/BackOffice/Plan/Strategies/Subscriptions.strategy';
 import { SubscriptionsModule } from '@/Application/BackOffice/Subscriptions/Subscriptions.module';
 import { UserModule } from '@/Application/Common/User/User.module';
-import { NotificationsModule } from '@/Application/Insights/Notifications/Notifications.module';
+import { NotificationsModule } from '@/modules/notifications/notifications.module';
 import { PlanSchema } from '@/Shared/Domain/Schemas/Plan.schema';
 import { SubscriptionsSchema } from '@/Shared/Domain/Schemas/Subscriptions.schema';
 import { UserSchema } from '@/Shared/Domain/Schemas/User.schema';
@@ -27,7 +27,7 @@ import { UserSchema } from '@/Shared/Domain/Schemas/User.schema';
     ]),
     forwardRef(() => BackOfficeCreditsModule),
     forwardRef(() => SubscriptionsModule),
-    forwardRef(() => NotificationsModule),
+    NotificationsModule,
     forwardRef(() => UserModule),
   ],
   controllers: [

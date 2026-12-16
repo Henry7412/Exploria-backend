@@ -10,7 +10,7 @@ import { CreditsUserRequestUseCase } from '@/Application/Landing/Credits/Applica
 import { CreditsStrategy } from '@/Application/BackOffice/Credits/Infrastructure/Strategies/Credits.strategy';
 import { PackagesModule } from '@/modules/packages/packages.module';
 import { BackOfficeCreditsModule } from '@/Application/BackOffice/Credits/BackOfficeCredits.module';
-import { NotificationsModule } from '@/Application/Insights/Notifications/Notifications.module';
+import { NotificationsModule } from '@/modules/notifications/notifications.module';
 import { CreditsUserRequestController } from '@/Application/Landing/Credits/Infrastructure/Controllers/CreditsUserRequest.controller';
 
 @Module({
@@ -22,7 +22,7 @@ import { CreditsUserRequestController } from '@/Application/Landing/Credits/Infr
     forwardRef(() => UserModule),
     PackagesModule,
     forwardRef(() => BackOfficeCreditsModule),
-    forwardRef(() => NotificationsModule),
+    NotificationsModule,
   ],
   controllers: [CreditsUserRequestController],
   providers: [

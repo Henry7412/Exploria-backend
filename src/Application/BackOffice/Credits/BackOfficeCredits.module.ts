@@ -20,7 +20,7 @@ import { CreditsDetailUseCase } from '@/Application/BackOffice/Credits/Applicati
 import { UserModule } from '@/Application/Common/User/User.module';
 import { CreditsModule } from '@/Application/Landing/Credits/Credits.module';
 import { PackagesModule } from '@/modules/packages/packages.module';
-import { NotificationsModule } from '@/Application/Insights/Notifications/Notifications.module';
+import { NotificationsModule } from '@/modules/notifications/notifications.module';
 import { PlanModule } from '@/Application/BackOffice/Plan/Plan.module';
 import { SubscriptionsModule } from '@/Application/BackOffice/Subscriptions/Subscriptions.module';
 
@@ -37,7 +37,7 @@ import { SubscriptionsModule } from '@/Application/BackOffice/Subscriptions/Subs
     forwardRef(() => CreditsModule),
     forwardRef(() => SubscriptionsModule),
     PackagesModule,
-    forwardRef(() => NotificationsModule),
+    NotificationsModule,
   ],
   controllers: [
     GetCreditsController,

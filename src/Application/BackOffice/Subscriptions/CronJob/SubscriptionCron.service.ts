@@ -4,15 +4,14 @@ import { Cron, CronExpression } from '@nestjs/schedule';
 import { PlanRepository } from '@/Application/BackOffice/Plan/Infrastructure/Repositories/Plan.repository';
 import { SubscriptionsRepository } from '@/Application/BackOffice/Subscriptions/Infrastructure/Repositories/Subscriptions.repository';
 import { UserRepository } from '@/Application/Common/User/Infrastructure/Repositories/User.repository';
-import { NotificationsDocument } from '@/Shared/Domain/Schemas/Notifications.schema';
-import { NotificationTypesEnum } from '@/Shared/Infrastructure/Common/Enum/NotificationTypes.enum';
-import { NotificationsRepository } from '@/Application/Insights/Notifications/Infrastructure/Repositories/Notifications.repository';
+import { CreateNotificationsUseCase } from '@/modules/notifications/application/useCases/createNotifications.useCase';
+import { NotificationTypesEnum } from '@/Shared/Domain/Enums/notificationTypes.enum';
 
 @Injectable()
 export class SubscriptionCronService {
   constructor(
     private readonly subscriptionsRepository: SubscriptionsRepository,
-    private readonly notificationsRepository: NotificationsRepository,
+    private readonly createNotifications: CreateNotificationsUseCase,
     private readonly userRepository: UserRepository,
     private readonly planRepository: PlanRepository,
   ) {}
@@ -55,8 +54,6 @@ export class SubscriptionCronService {
       const user = await this.userRepository.findById(sub.userId);
       if (!user) continue;
 
-      const notifications: Partial<NotificationsDocument>[] = [];
-
       const contactLink = user.phoneNumber
         ? `https://wa.me/${user.phoneNumber}?text=Tu%20suscripción%20vence%20pronto`
         : null;
@@ -65,18 +62,13 @@ export class SubscriptionCronService {
         ? `Tu suscripción está por vencer. ${contactLink}`
         : `Tu suscripción está por vencer.`;
 
-      notifications.push({
-        type: NotificationTypesEnum.SUBSCRIPTION_EXPIRING,
-        user: user._id,
-        read: false,
-        visible: true,
-        data: { message: notificationText },
-        createdAt: new Date(),
-      });
-
-      if (notifications.length) {
-        await this.notificationsRepository.bulkInsert(notifications);
-      }
+      await this.createNotifications.execute([
+        {
+          type: NotificationTypesEnum.SUBSCRIPTION_EXPIRING,
+          userId: user._id ? String(user._id) : null,
+          message: notificationText,
+        },
+      ]);
     }
   }
 }
