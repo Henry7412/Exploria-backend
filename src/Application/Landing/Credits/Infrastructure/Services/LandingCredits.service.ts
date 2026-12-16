@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, Inject, Injectable } from '@nestjs/common';
 import { Types } from 'mongoose';
 import { I18nService } from 'nestjs-i18n';
 
@@ -13,7 +13,10 @@ import { PaymentStatusEnum } from '@/Shared/Infrastructure/Common/Enum/PaymentSt
 import { messageI18n } from '@/Shared/Infrastructure/Helper/I18n.helper';
 import { NotificationTypesEnum } from '@/Shared/Infrastructure/Common/Enum/NotificationTypes.enum';
 import { CreditsStrategy } from '@/Application/BackOffice/Credits/Infrastructure/Strategies/Credits.strategy';
-import { PackagesRepository } from '@/Application/BackOffice/Packages/Infrastructure/Repositories/Packages.repository';
+import {
+  PACKAGES_REPOSITORY,
+  PackagesRepositoryPort,
+} from '@/modules/packages/domain/ports/packagesRepository.port';
 
 @Injectable()
 export class LandingCreditsService {
@@ -21,7 +24,8 @@ export class LandingCreditsService {
     private readonly backOfficeCreditsRepository: BackOfficeCreditsRepository,
     private readonly i18n: I18nService,
     private readonly userRepository: UserRepository,
-    private readonly packagesRepository: PackagesRepository,
+    @Inject(PACKAGES_REPOSITORY)
+    private readonly packagesRepository: PackagesRepositoryPort,
     private readonly creditsRepository: CreditsRepository,
     private readonly creditsStrategy: CreditsStrategy,
   ) {}
@@ -39,9 +43,9 @@ export class LandingCreditsService {
       );
     }
 
-    const packageData = await this.packagesRepository.findOne({
-      _id: new Types.ObjectId(packageIdDto.package),
-    });
+    const packageData = await this.packagesRepository.findActiveById(
+      String(packageIdDto.package),
+    );
 
     if (!packageData) {
       throw new BadRequestException(
@@ -60,7 +64,7 @@ export class LandingCreditsService {
       amount: packageData.amount ?? 0,
       payment: PaymentStatusEnum.REQUESTED,
       createdAt: now,
-      packageId: packageData._id,
+      packageId: new Types.ObjectId(packageData.id),
       orderCode,
     });
 

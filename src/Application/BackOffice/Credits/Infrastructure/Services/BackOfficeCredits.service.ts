@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  Inject,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -16,14 +17,18 @@ import { NotificationTypesEnum } from '@/Shared/Infrastructure/Common/Enum/Notif
 import { PaymentStatusEnum } from '@/Shared/Infrastructure/Common/Enum/PaymentStatus.enum';
 import { messageI18n } from '@/Shared/Infrastructure/Helper/I18n.helper';
 import { CreditsStrategy } from '@/Application/BackOffice/Credits/Infrastructure/Strategies/Credits.strategy';
-import { PackagesRepository } from '@/Application/BackOffice/Packages/Infrastructure/Repositories/Packages.repository';
+import {
+  PACKAGES_REPOSITORY,
+  PackagesRepositoryPort,
+} from '@/modules/packages/domain/ports/packagesRepository.port';
 
 @Injectable()
 export class BackOfficeCreditsService {
   constructor(
     private readonly backOfficeCreditsRepository: BackOfficeCreditsRepository,
     private readonly userRepository: UserRepository,
-    private readonly packagesRepository: PackagesRepository,
+    @Inject(PACKAGES_REPOSITORY)
+    private readonly packagesRepository: PackagesRepositoryPort,
     private readonly i18n: I18nService,
     private readonly creditsStrategy: CreditsStrategy,
   ) {}
@@ -64,8 +69,8 @@ export class BackOfficeCreditsService {
 
     if (updatedCredit) {
       const user = await this.userRepository.findById(updatedCredit.userId);
-      const packageData = await this.packagesRepository.findById(
-        updatedCredit.packageId,
+      const packageData = await this.packagesRepository.findActiveById(
+        String(updatedCredit.packageId),
       );
 
       if (user && packageData) {
@@ -108,7 +113,9 @@ export class BackOfficeCreditsService {
     }
 
     const user = await this.userRepository.findById(updatedCredit.userId);
-    const packageData = await this.packagesRepository.findById(packageId);
+    const packageData = await this.packagesRepository.findActiveById(
+      String(packageId),
+    );
 
     if (user && packageData) {
       await this.creditsStrategy.notifyUserCredit(

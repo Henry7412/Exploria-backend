@@ -8,7 +8,7 @@ import { UserSchema } from '@/Shared/Domain/Schemas/User.schema';
 import { LandingCreditsService } from '@/Application/Landing/Credits/Infrastructure/Services/LandingCredits.service';
 import { CreditsUserRequestUseCase } from '@/Application/Landing/Credits/Application/Post/CreditUserRequest.useCase';
 import { CreditsStrategy } from '@/Application/BackOffice/Credits/Infrastructure/Strategies/Credits.strategy';
-import { PackagesModule } from '@/Application/BackOffice/Packages/Packages.module';
+import { PackagesModule } from '@/modules/packages/packages.module';
 import { BackOfficeCreditsModule } from '@/Application/BackOffice/Credits/BackOfficeCredits.module';
 import { NotificationsModule } from '@/Application/Insights/Notifications/Notifications.module';
 import { CreditsUserRequestController } from '@/Application/Landing/Credits/Infrastructure/Controllers/CreditsUserRequest.controller';
@@ -20,7 +20,7 @@ import { CreditsUserRequestController } from '@/Application/Landing/Credits/Infr
       { name: 'User', schema: UserSchema },
     ]),
     forwardRef(() => UserModule),
-    forwardRef(() => PackagesModule),
+    PackagesModule,
     forwardRef(() => BackOfficeCreditsModule),
     forwardRef(() => NotificationsModule),
   ],

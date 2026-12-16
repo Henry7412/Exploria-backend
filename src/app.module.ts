@@ -11,9 +11,8 @@ import { UserModule } from '@/Application/Common/User/User.module';
 import { ChatBotModule } from '@/Application/Landing/ChatBot/ChatBot.module';
 import { CreditsModule } from '@/Application/Landing/Credits/Credits.module';
 import { BackOfficeCreditsModule } from '@/Application/BackOffice/Credits/BackOfficeCredits.module';
-import { PackagesModule } from '@/Application/BackOffice/Packages/Packages.module';
+import { PackagesModule } from '@/modules/packages/packages.module';
 import { NotificationsModule } from '@/Application/Insights/Notifications/Notifications.module';
-import { PackageModule } from '@/Application/Landing/Package/Package.module';
 import { PlanModule } from '@/Application/BackOffice/Plan/Plan.module';
 import { SubscriptionsModule } from '@/Application/BackOffice/Subscriptions/Subscriptions.module';
 import { LandingPlanModule } from '@/Application/Landing/Plan/LandingPlan.module';
@@ -38,7 +37,6 @@ import { HealthController } from '@/Shared/Infrastructure/Health/Health.controll
     BackOfficeCreditsModule,
     PackagesModule,
     NotificationsModule,
-    PackageModule,
     PlanModule,
     SubscriptionsModule,
     LandingPlanModule,

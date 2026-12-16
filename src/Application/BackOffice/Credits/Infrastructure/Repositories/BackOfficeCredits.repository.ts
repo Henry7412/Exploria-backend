@@ -3,7 +3,7 @@ import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 
 import { CreditsDocument } from '@/Shared/Domain/Schemas/Credits.schema';
-import { PackagesDocument } from '@/Shared/Domain/Schemas/Packages.schema';
+import { PackagesDocument } from '@/modules/packages/infrastructure/persistence/packages.schema';
 import { SubscriptionsDocument } from '@/Shared/Domain/Schemas/Subscriptions.schema';
 import { UserDocument } from '@/Shared/Domain/Schemas/User.schema';
 import { CoinTypesEnum } from '@/Shared/Infrastructure/Common/Enum/CoinTypes.enum';
