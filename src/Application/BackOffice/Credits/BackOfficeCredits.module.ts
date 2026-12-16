@@ -9,14 +9,14 @@ import { SubscriptionsSchema } from '@/Shared/Domain/Schemas/Subscriptions.schem
 import { UserSchema } from '@/Shared/Domain/Schemas/User.schema';
 import { GetCreditsController } from '@/Application/BackOffice/Credits/Infrastructure/Controllers/GetCredits.controller';
 import { UpdateCreditsPaidController } from '@/Application/BackOffice/Credits/Infrastructure/Controllers/UpdateCreditsPaid.controller';
-import { UpdateCreditsCancelController } from '@/Application/BackOffice/Credits/Infrastructure/Controllers/UpdateCreditsCancel.contorller';
+import { UpdateCreditsCancelController } from '@/Application/BackOffice/Credits/Infrastructure/Controllers/UpdateCreditsCancel.controller';
 import { CreditsDetailController } from '@/Application/BackOffice/Credits/Infrastructure/Controllers/CreditsDetail.controller';
 import { BackOfficeCreditsService } from '@/Application/BackOffice/Credits/Infrastructure/Services/BackOfficeCredits.service';
 import { BackOfficeCreditsRepository } from '@/Application/BackOffice/Credits/Infrastructure/Repositories/BackOfficeCredits.repository';
 import { GetCreditsUseCase } from '@/Application/BackOffice/Credits/Application/Get/GetCredits.useCase';
 import { UpdateCreditsPaidUseCase } from '@/Application/BackOffice/Credits/Application/Put/UpdateCreditsPaid.useCase';
 import { UpdateCreditsCancelUseCase } from '@/Application/BackOffice/Credits/Application/Put/UpdateCreditsCancel.useCase';
-import { CreditsDetailUseCase } from '@/Application/BackOffice/Credits/Application/Get/CreditsDetil.useCase';
+import { CreditsDetailUseCase } from '@/Application/BackOffice/Credits/Application/Get/CreditsDetail.useCase';
 import { UserModule } from '@/Application/Common/User/User.module';
 import { CreditsModule } from '@/Application/Landing/Credits/Credits.module';
 import { PackagesModule } from '@/Application/BackOffice/Packages/Packages.module';

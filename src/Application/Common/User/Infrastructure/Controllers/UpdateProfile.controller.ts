@@ -4,7 +4,7 @@ import { AuthDto } from '@/Shared/Infrastructure/Common/Dto/Auth.dto';
 import { UpdateProfileDto } from '@/Application/Common/User/Infrastructure/Dto/UpdateProfile.dto';
 import { successResponse } from '@/Shared/Infrastructure/Response/Response.json';
 import { I18nService } from 'nestjs-i18n';
-import { UpdateProfileUseCase } from '@/Application/Common/User/Appication/Put/UpdateProfile.useCase';
+import { UpdateProfileUseCase } from '@/Application/Common/User/Application/Put/UpdateProfile.useCase';
 import { JwtAuthGuard } from '@/Shared/Infrastructure/Jwt/Guards/JwtAuth.guard';
 
 @Controller('user-profile')

@@ -12,7 +12,7 @@ import { PlanModule } from '@/Application/BackOffice/Plan/Plan.module';
 import { SubscriptionsModule } from '@/Application/BackOffice/Subscriptions/Subscriptions.module';
 import { LandingPlanModule } from '@/Application/Landing/Plan/LandingPlan.module';
 import { RagModule } from '@/Application/Landing/Rag/Rag.module';
-import { WhatsAppModule } from '@/Application/Landing/WhatsApp/whatsAppModule';
+import { WhatsAppModule } from '@/Application/Landing/WhatsApp/WhatsApp.module';
 
 @Module({
   imports: [

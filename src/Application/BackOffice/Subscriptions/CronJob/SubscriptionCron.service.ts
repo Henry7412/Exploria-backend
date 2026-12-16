@@ -6,7 +6,7 @@ import { SubscriptionsRepository } from '@/Application/BackOffice/Subscriptions/
 import { UserRepository } from '@/Application/Common/User/Infrastructure/Repositories/User.repository';
 import { NotificationsDocument } from '@/Shared/Domain/Schemas/Notifications.schema';
 import { NotificationTypesEnum } from '@/Shared/Infrastructure/Common/Enum/NotificationTypes.enum';
-import { NotificationsRepository } from '@/Application/Insights/Notifications/Infrastruture/Repositories/Notifications.repository';
+import { NotificationsRepository } from '@/Application/Insights/Notifications/Infrastructure/Repositories/Notifications.repository';
 
 @Injectable()
 export class SubscriptionCronService {

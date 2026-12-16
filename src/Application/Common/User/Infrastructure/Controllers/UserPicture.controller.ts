@@ -13,7 +13,7 @@ import { GetAuth } from '@/Shared/Infrastructure/Decorator/Auth.decorator';
 import { successResponse } from '@/Shared/Infrastructure/Response/Response.json';
 import { UserPictureDto } from '@/Application/Common/User/Infrastructure/Dto/UserPicture.dto';
 import { GetUserPictureInterface } from '@/Application/Common/User/Infrastructure/Interfaces/GetUserPicture.interface';
-import { UserPictureUseCase } from '@/Application/Common/User/Appication/Post/UserPicture.useCase';
+import { UserPictureUseCase } from '@/Application/Common/User/Application/Post/UserPicture.useCase';
 import { TransformBodyImageFileInterceptor } from '@/Shared/Infrastructure/Interceptor/TransformBodyImageFileInterceptor';
 
 @Controller('user')

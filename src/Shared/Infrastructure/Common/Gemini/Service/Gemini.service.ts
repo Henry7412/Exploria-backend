@@ -6,7 +6,7 @@ import {
   GeminiCompletionOptions,
   GeminiPart,
 } from '@/Shared/Infrastructure/Common/Gemini/Utils/ChatGeminiCompletion.utils';
-import { GeminiRecommendationsPrompts } from '@/Shared/Infrastructure/Common/Gemini/Promps/GeminiRecommendations.prompts';
+import { GeminiRecommendationsPrompts } from '@/Shared/Infrastructure/Common/Gemini/Prompts/GeminiRecommendations.prompts';
 
 type HistoryMsgLegacy = {
   role: 'user' | 'model' | 'system';

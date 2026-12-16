@@ -14,7 +14,7 @@ import {
   synthesizeTextWithGoogle,
   transcribeAudioWithGoogle,
 } from '@/Application/Landing/ChatBot/Infrastructure/Utils/Chat.utils';
-import { ChatBotRepository } from '@/Application/Landing/ChatBot/Infrastructure/Repositories/ChatBot.respository';
+import { ChatBotRepository } from '@/Application/Landing/ChatBot/Infrastructure/Repositories/ChatBot.repository';
 import { Types } from 'mongoose';
 import { messageI18n } from '@/Shared/Infrastructure/Helper/I18n.helper';
 import { ChatMemoryDto } from '@/Application/Landing/ChatBot/Infrastructure/Dto/ChatMemory.dto';
@@ -34,7 +34,7 @@ import { ChatActionsEnum } from '@/Shared/Infrastructure/Common/Enum/ChatActions
 import { AudioInterface } from '@/Application/Landing/ChatBot/Job/Interface/Audio.interface';
 import { TextToSpeechDto } from '@/Application/Landing/ChatBot/Infrastructure/Dto/TexttoSpeech.dto';
 import { ChatbotImageUploadInterface } from '@/Application/Landing/ChatBot/Infrastructure/Interfaces/ChatbotImageUpload.interface';
-import { imageChatbotUpload } from '@/Shared/Infrastructure/Common/Upload/imageChatbot,upload';
+import { imageChatbotUpload } from '@/Shared/Infrastructure/Common/Upload/imageChatbot.upload';
 import {
   GeminiPart,
   messageToText,

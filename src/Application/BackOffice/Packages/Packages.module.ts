@@ -11,7 +11,7 @@ import { UpdatePackagesUseCase } from '@/Application/BackOffice/Packages/Applica
 import { DeletePackageController } from '@/Application/BackOffice/Packages/Infrastructure/Controllers/DeletePackage.controller';
 import { DisablePackageController } from '@/Application/BackOffice/Packages/Infrastructure/Controllers/DisablePackage.controller';
 import { GetPackagesController } from '@/Application/BackOffice/Packages/Infrastructure/Controllers/GetPackages.controllers';
-import { ListPackagesController } from '@/Application/BackOffice/Packages/Infrastructure/Controllers/ListPackages.contorller';
+import { ListPackagesController } from '@/Application/BackOffice/Packages/Infrastructure/Controllers/ListPackages.controller';
 import { PackageDetailController } from '@/Application/BackOffice/Packages/Infrastructure/Controllers/PackageDetail.controller';
 import { UpdatePackagesController } from '@/Application/BackOffice/Packages/Infrastructure/Controllers/UpdatePackages.controller';
 import { PackagesRepository } from '@/Application/BackOffice/Packages/Infrastructure/Repositories/Packages.repository';

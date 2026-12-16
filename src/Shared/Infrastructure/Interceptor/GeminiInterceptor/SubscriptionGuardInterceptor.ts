@@ -10,7 +10,7 @@ import { Observable, of } from 'rxjs';
 
 import { CreditsDocument } from '@/Shared/Domain/Schemas/Credits.schema';
 import { UserDocument } from '@/Shared/Domain/Schemas/User.schema';
-import { ChatBotRepository } from '@/Application/Landing/ChatBot/Infrastructure/Repositories/ChatBot.respository';
+import { ChatBotRepository } from '@/Application/Landing/ChatBot/Infrastructure/Repositories/ChatBot.repository';
 import { SystemMessageEnum } from '@/Shared/Infrastructure/Common/Enum/SystemMessage.enum';
 
 @Injectable()

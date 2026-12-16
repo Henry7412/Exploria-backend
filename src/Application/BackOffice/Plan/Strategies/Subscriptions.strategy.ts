@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 
 import { AuthDto } from '@/Shared/Infrastructure/Common/Dto/Auth.dto';
 import { NotificationTypesEnum } from '@/Shared/Infrastructure/Common/Enum/NotificationTypes.enum';
-import { NotificationsRepository } from '@/Application/Insights/Notifications/Infrastruture/Repositories/Notifications.repository';
+import { NotificationsRepository } from '@/Application/Insights/Notifications/Infrastructure/Repositories/Notifications.repository';
 
 @Injectable()
 export class SubscriptionsStrategy {

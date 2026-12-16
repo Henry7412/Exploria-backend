@@ -4,7 +4,7 @@ import { JwtAuthGuard } from '@/Shared/Infrastructure/Jwt/Guards/JwtAuth.guard';
 import { CreditsDto } from '@/Application/BackOffice/Credits/Infrastructure/Dto/Credits.dto';
 import { AuthDto } from '@/Shared/Infrastructure/Common/Dto/Auth.dto';
 import { GetAuth } from '@/Shared/Infrastructure/Decorator/Auth.decorator';
-import { CreditsDetailUseCase } from '@/Application/BackOffice/Credits/Application/Get/CreditsDetil.useCase';
+import { CreditsDetailUseCase } from '@/Application/BackOffice/Credits/Application/Get/CreditsDetail.useCase';
 
 @UseGuards(JwtAuthGuard)
 @Controller('back-office')
