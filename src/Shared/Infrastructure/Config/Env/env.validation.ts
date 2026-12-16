@@ -64,6 +64,16 @@ export class EnvironmentVariables {
   // Proveedores externos
   @IsOptional()
   @IsString()
+  GEMINI_MODEL?: string;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  CHAT_HISTORY_LIMIT?: number;
+
+  @IsOptional()
+  @IsString()
   OPENAI_API_KEY?: string;
 
   @IsOptional()
@@ -118,27 +128,6 @@ export class EnvironmentVariables {
   @IsOptional()
   @IsString()
   SMTP_FROM?: string;
-
-  // WhatsApp
-  @IsOptional()
-  @IsString()
-  WHATSAPP_VERIFY_TOKEN?: string;
-
-  @IsOptional()
-  @IsString()
-  WHATSAPP_PHONE_NUMBER_ID?: string;
-
-  @IsOptional()
-  @IsString()
-  WHATSAPP_API_VERSION?: string;
-
-  @IsOptional()
-  @IsString()
-  WHATSAPP_ALLOWED_TO?: string;
-
-  @IsOptional()
-  @IsString()
-  WHATSAPP_TOKEN?: string;
 }
 
 export function validateEnv(

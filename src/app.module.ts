@@ -8,14 +8,13 @@ import { I18nConfigMain } from '@/Shared/Infrastructure/Common/Language/I18nConf
 import { MongoConfigMain } from '@/Shared/Infrastructure/Config/Mongo/MongoConfig.main';
 import { RouterModule } from '@/Shared/Infrastructure/Route/Router.module';
 import { UsersModule } from '@/modules/users/users.module';
-import { ChatBotModule } from '@/Application/Landing/ChatBot/ChatBot.module';
+import { ChatBotModule } from '@/modules/chatbot/chatbot.module';
 import { CreditsModule } from '@/modules/credits/credits.module';
 import { PackagesModule } from '@/modules/packages/packages.module';
 import { NotificationsModule } from '@/modules/notifications/notifications.module';
 import { PlansModule } from '@/modules/plans/plans.module';
 import { SubscriptionsModule } from '@/modules/subscriptions/subscriptions.module';
 import { RagModule } from '@/modules/rag/rag.module';
-import { WhatsAppModule } from '@/Application/Landing/WhatsApp/WhatsApp.module';
 import { HealthController } from '@/Shared/Infrastructure/Health/Health.controller';
 
 @Module({
@@ -37,7 +36,6 @@ import { HealthController } from '@/Shared/Infrastructure/Health/Health.controll
     PlansModule,
     SubscriptionsModule,
     RagModule,
-    WhatsAppModule,
   ],
 })
 export class AppModule {}

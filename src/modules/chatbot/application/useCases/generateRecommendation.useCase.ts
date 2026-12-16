@@ -1,0 +1,237 @@
+import { Inject, Injectable, Logger } from '@nestjs/common';
+
+import {
+  hasUserPreferences,
+  resolveChatModelEnum,
+} from '@/modules/chatbot/domain/chatPromptPolicy';
+import {
+  ChatActor,
+  ChatRecord,
+  UserProfileSnapshot,
+} from '@/modules/chatbot/domain/chatTypes';
+import {
+  ChatForbiddenError,
+  ChatNotFoundError,
+  ChatResultsNotFoundError,
+} from '@/modules/chatbot/domain/errors/chatbot.errors';
+import {
+  AI_COMPLETION_PROVIDER,
+  AiCompletionProviderPort,
+} from '@/modules/chatbot/domain/ports/aiCompletionProvider.port';
+import {
+  CHAT_CONFIG,
+  ChatConfigPort,
+} from '@/modules/chatbot/domain/ports/chatConfig.port';
+import {
+  CHAT_REPOSITORY,
+  ChatRepositoryPort,
+} from '@/modules/chatbot/domain/ports/chatRepository.port';
+import { CREDIT_COSTS } from '@/modules/credits/domain/creditCosts';
+import {
+  CREDITS_REPOSITORY,
+  CreditsRepositoryPort,
+} from '@/modules/credits/domain/ports/creditsRepository.port';
+import { ActionTypeEnum } from '@/Shared/Infrastructure/Common/Enum/ActionType.enum';
+import { ChatActionsEnum } from '@/Shared/Infrastructure/Common/Enum/ChatActions.enum';
+import { SystemMessageEnum } from '@/Shared/Infrastructure/Common/Enum/SystemMessage.enum';
+
+export interface GenerateRecommendationInput {
+  action: ActionTypeEnum;
+  chatId: string | null;
+  deviceId: string;
+}
+
+const emptyProfile = (): UserProfileSnapshot => ({
+  name: '',
+  jobTitle: '',
+  interest: [],
+  hobbies: '',
+  languages: ['ES'],
+  aboutMe: '',
+  age: null,
+  nationality: 'Perú',
+  favoriteFoods: '',
+  medicalConsiderations: '',
+  funFact: '',
+  perspectives: [],
+  voiceTones: [],
+});
+
+@Injectable()
+export class GenerateRecommendationUseCase {
+  private readonly logger = new Logger(GenerateRecommendationUseCase.name);
+
+  constructor(
+    @Inject(CHAT_REPOSITORY)
+    private readonly chats: ChatRepositoryPort,
+    @Inject(AI_COMPLETION_PROVIDER)
+    private readonly ai: AiCompletionProviderPort,
+    @Inject(CREDITS_REPOSITORY)
+    private readonly credits: CreditsRepositoryPort,
+    @Inject(CHAT_CONFIG)
+    private readonly chatConfig: ChatConfigPort,
+  ) {}
+
+  async execute(actor: ChatActor | null, input: GenerateRecommendationInput) {
+    let chat: ChatRecord | null = null;
+
+    if (input.chatId) {
+      chat = await this.chats.findChatById(input.chatId);
+      if (!chat) throw new ChatNotFoundError();
+
+      if (actor?.id && chat.createdById !== actor.id) {
+        throw new ChatForbiddenError();
+      }
+    }
+
+    const shouldChargeUser = Boolean(actor?.id && !chat?.businessPath);
+    if (shouldChargeUser && actor) {
+      const updatedCredit = await this.credits.consumeCreditDynamic(
+        {
+          _id: actor.id,
+          names: actor.names,
+          lastNames: actor.lastNames,
+          picturePath: actor.picturePath ?? '',
+        },
+        CREDIT_COSTS.PERSONALIZED_RECOMMENDATIONS,
+      );
+
+      if (!updatedCredit) {
+        const soldOut = await this.chats.saveMessage({
+          chatId: input.chatId,
+          role: 'system',
+          value: SystemMessageEnum.CREDITS_SOLD_OUT.toString(),
+          createdAt: new Date(),
+        });
+
+        return {
+          _id: soldOut.id,
+          role: soldOut.role,
+          value: soldOut.value,
+          createdAt: soldOut.createdAt,
+        };
+      }
+    }
+
+    const allPrompts = await this.chats.getAllActivePrompts();
+    const promptRequested = allPrompts.find(
+      (p) => p.name === String(input.action),
+    );
+    if (!promptRequested) throw new ChatResultsNotFoundError();
+
+    const alternativePrompts = allPrompts.filter(
+      (p) => p.name !== String(input.action),
+    );
+
+    const preferences = await this.resolveProfile(actor, chat);
+    const preferredLang = preferences.languages[0] ?? 'ES';
+
+    try {
+      const contextText =
+        promptRequested.promptIntro ||
+        promptRequested.shortIntro ||
+        promptRequested.name;
+
+      const aiResponse = await this.ai.recommendTravelHighlights({
+        contextText,
+        profile: preferences,
+        preferredLang,
+        promptRequested,
+        alternativePrompts,
+        isAuthenticated: Boolean(actor?.id),
+      });
+
+      if (aiResponse?.name && input.chatId) {
+        await this.chats.updateChatNameIfEmpty(input.chatId, aiResponse.name);
+        delete aiResponse.name;
+      }
+
+      if (
+        !aiResponse ||
+        !Array.isArray(aiResponse.recommendations) ||
+        aiResponse.recommendations.length === 0
+      ) {
+        return {
+          value: SystemMessageEnum.NO_RECOMMENDATIONS_FOUND.toString(),
+          actions: [ChatActionsEnum.UPDATE_PREFERENCES.toString()],
+          recommendations: [],
+          createdAt: new Date(),
+        };
+      }
+
+      let actions = Array.isArray(aiResponse.actions)
+        ? aiResponse.actions
+            .map((a) =>
+              typeof a === 'string' ? a : (a as { code?: string } | null)?.code,
+            )
+            .filter((a): a is string => Boolean(a))
+        : [];
+
+      actions = actions.slice(0, 3);
+      if (!actor?.id && !actions.includes(ChatActionsEnum.SIGN_IN)) {
+        actions.push(ChatActionsEnum.SIGN_IN);
+      }
+
+      const recommendations = aiResponse.recommendations.map((rec, idx) => ({
+        ...rec,
+        external: idx === 0 ? false : rec.external,
+      }));
+
+      const savedMessage = await this.chats.saveMessage({
+        chatId: input.chatId,
+        role: 'model',
+        value: {
+          value: aiResponse.value,
+          actions,
+          recommendations,
+        },
+        model: resolveChatModelEnum(undefined, this.chatConfig.geminiModel),
+        deviceId: input.deviceId,
+        createdAt: new Date(),
+      });
+
+      return {
+        _id: savedMessage.id,
+        value: aiResponse.value,
+        actions,
+        recommendations,
+        createdAt: savedMessage.createdAt,
+      };
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : String(error);
+      this.logger.error(`Error prompt request: ${msg}`);
+      return {
+        value: SystemMessageEnum.RECOMMENDATION_GENERATION_FAILED.toString(),
+        actions: [],
+        recommendations: [],
+        createdAt: new Date(),
+      };
+    }
+  }
+
+  private async resolveProfile(
+    actor: ChatActor | null,
+    chat: ChatRecord | null,
+  ): Promise<UserProfileSnapshot> {
+    if (actor?.id) {
+      const userProfile = await this.chats.findUserProfileById(actor.id);
+      if (hasUserPreferences(userProfile) && userProfile) {
+        return userProfile;
+      }
+    }
+
+    if (chat) {
+      return {
+        ...emptyProfile(),
+        jobTitle: chat.jobTitle,
+        favoriteFoods: chat.favoriteFoods,
+        medicalConsiderations: chat.medicalConsiderations,
+        funFact: chat.funFact,
+        perspectives: chat.perspectives,
+        voiceTones: chat.voiceTones,
+      };
+    }
+
+    return emptyProfile();
+  }
+}

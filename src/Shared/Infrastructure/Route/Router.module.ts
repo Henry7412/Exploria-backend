@@ -2,14 +2,13 @@ import { Module } from '@nestjs/common';
 import { RouterModule as Router } from '@nestjs/core';
 import { AuthModule } from '@/modules/auth/auth.module';
 import { UsersModule } from '@/modules/users/users.module';
-import { ChatBotModule } from '@/Application/Landing/ChatBot/ChatBot.module';
+import { ChatBotModule } from '@/modules/chatbot/chatbot.module';
 import { CreditsModule } from '@/modules/credits/credits.module';
 import { PackagesModule } from '@/modules/packages/packages.module';
 import { NotificationsModule } from '@/modules/notifications/notifications.module';
 import { PlansModule } from '@/modules/plans/plans.module';
 import { SubscriptionsModule } from '@/modules/subscriptions/subscriptions.module';
 import { RagModule } from '@/modules/rag/rag.module';
-import { WhatsAppModule } from '@/Application/Landing/WhatsApp/WhatsApp.module';
 
 @Module({
   imports: [
@@ -25,7 +24,6 @@ import { WhatsAppModule } from '@/Application/Landing/WhatsApp/WhatsApp.module';
       { path: 'api/v1', module: PlansModule },
       { path: 'api/v1', module: SubscriptionsModule },
       { path: 'api/v1', module: RagModule },
-      { path: 'api/v1', module: WhatsAppModule },
     ]),
   ],
 })

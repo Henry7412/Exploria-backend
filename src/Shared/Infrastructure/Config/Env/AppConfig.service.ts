@@ -35,6 +35,16 @@ export class AppConfigService {
     return { apiKey: this.config.get('OPENAI_API_KEY', { infer: true }) };
   }
 
+  get chat() {
+    return {
+      geminiModel:
+        this.config.get('GEMINI_MODEL', { infer: true }) ||
+        'gemini-3.5-flash-lite',
+      historyLimit:
+        this.config.get('CHAT_HISTORY_LIMIT', { infer: true }) ?? 6,
+    };
+  }
+
   get google() {
     return {
       credentialsPath: this.config.get('GOOGLE_APPLICATION_CREDENTIALS', {
@@ -91,20 +101,6 @@ export class AppConfigService {
       user,
       pass: this.config.get('SMTP_PASS', { infer: true }),
       from: this.config.get('SMTP_FROM', { infer: true }) || user,
-    };
-  }
-
-  get whatsapp() {
-    return {
-      verifyToken:
-        this.config.get('WHATSAPP_VERIFY_TOKEN', { infer: true }) ?? '',
-      phoneNumberId: this.config.get('WHATSAPP_PHONE_NUMBER_ID', {
-        infer: true,
-      }),
-      apiVersion:
-        this.config.get('WHATSAPP_API_VERSION', { infer: true }) || 'v24.0',
-      allowedTo: this.config.get('WHATSAPP_ALLOWED_TO', { infer: true }) ?? '',
-      token: this.config.get('WHATSAPP_TOKEN', { infer: true }),
     };
   }
 }
