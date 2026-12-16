@@ -64,12 +64,12 @@ describe('ChatGeminiCompletionUtils', () => {
     expect(mockGenerateContent).toHaveBeenCalledWith({
       model: 'gemini-3.5-flash-lite',
       contents: [{ role: 'user', parts: [{ text: 'Hola' }] }],
-      config: {
+      config: expect.objectContaining({
         systemInstruction: 'Eres guía en Lima',
         maxOutputTokens: 650,
         thinkingConfig: { thinkingLevel: ThinkingLevel.MINIMAL },
         responseMimeType: 'application/json',
-      },
+      }),
     });
 
     expect(res.isError).toBe(false);
@@ -167,12 +167,12 @@ describe('ChatGeminiCompletionUtils', () => {
     expect(mockGenerateContent).toHaveBeenCalledWith({
       model: 'gemini-3.5-flash-lite',
       contents: [{ role: 'user', parts: [{ text: 'Prompt de usuario' }] }],
-      config: {
+      config: expect.objectContaining({
         systemInstruction: 'Instrucción de sistema',
         maxOutputTokens: 1100,
         thinkingConfig: { thinkingLevel: ThinkingLevel.MINIMAL },
         responseMimeType: 'application/json',
-      },
+      }),
     });
     expect(content).toEqual({ value: 'Listo', recommendations: [] });
   });
@@ -206,7 +206,7 @@ describe('ChatGeminiCompletionUtils', () => {
     expect(res.content).toEqual({ value: 'Recuperado', actions: [] });
   });
 
-  it('falls back to gemini-2.5-flash-lite when primary model keeps returning 503', async () => {
+  it('falls back through cascade (gemini-3.1-flash-lite -> gemini-flash-lite-latest) on 503 and 404', async () => {
     mockGenerateContent
       .mockRejectedValueOnce({
         status: 503,
@@ -215,6 +215,10 @@ describe('ChatGeminiCompletionUtils', () => {
       .mockRejectedValueOnce({
         status: 503,
         message: 'UNAVAILABLE',
+      })
+      .mockRejectedValueOnce({
+        status: 404,
+        message: 'NOT_FOUND',
       })
       .mockResolvedValueOnce({
         text: '{"value":"Desde respaldo","recommendations":[]}',
@@ -235,20 +239,49 @@ describe('ChatGeminiCompletionUtils', () => {
       { expectJson: true },
     );
 
-    expect(mockGenerateContent).toHaveBeenCalledTimes(3);
-    expect(mockGenerateContent).toHaveBeenLastCalledWith(
-      expect.objectContaining({
-        model: 'gemini-2.5-flash-lite',
-        config: expect.objectContaining({
-          thinkingConfig: { thinkingBudget: 0 },
-        }),
-      }),
+    expect(mockGenerateContent).toHaveBeenCalledTimes(4);
+    expect(mockGenerateContent).toHaveBeenNthCalledWith(
+      3,
+      expect.objectContaining({ model: 'gemini-3.1-flash-lite' }),
+    );
+    expect(mockGenerateContent).toHaveBeenNthCalledWith(
+      4,
+      expect.objectContaining({ model: 'gemini-flash-lite-latest' }),
     );
     expect(res.isError).toBe(false);
-    expect(res.modelUsed).toBe('gemini-2.5-flash-lite');
+    expect(res.modelUsed).toBe('gemini-flash-lite-latest');
     expect(res.content).toEqual({
       value: 'Desde respaldo',
       recommendations: [],
     });
+  });
+
+  it('skips immediately to fallback model on timeout error', async () => {
+    const timeoutErr = new Error('The operation was aborted due to timeout');
+    timeoutErr.name = 'TimeoutError';
+
+    mockGenerateContent
+      .mockRejectedValueOnce(timeoutErr)
+      .mockResolvedValueOnce({
+        text: '{"value":"Rápido","actions":[]}',
+      });
+
+    const utils = new ChatGeminiCompletionUtils(
+      mockI18n,
+      createConfig({
+        GEMINI_API_KEY: 'test-key',
+        GEMINI_MODEL: 'gemini-3.5-flash-lite',
+        GEMINI_RETRY_DELAY_MS: '0',
+      }),
+    );
+
+    const res = await utils.geminiChatCompletionWithMeta([
+      { role: 'user', parts: [{ text: 'Hola' }] },
+    ]);
+
+    expect(mockGenerateContent).toHaveBeenCalledTimes(2);
+    expect(res.isError).toBe(false);
+    expect(res.modelUsed).toBe('gemini-3.1-flash-lite');
+    expect(res.content).toEqual({ value: 'Rápido', actions: [] });
   });
 });

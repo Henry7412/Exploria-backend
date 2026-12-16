@@ -120,14 +120,51 @@ export class ChatGeminiCompletionUtils {
     );
   }
 
-  private getFallbackModel(primaryModel: string): string | null {
-    const configured = this.getEnv('GEMINI_FALLBACK_MODEL', '').trim();
-    if (configured) {
-      return configured !== primaryModel ? configured : null;
-    }
-    return primaryModel === 'gemini-2.5-flash-lite'
-      ? 'gemini-2.5-flash'
-      : 'gemini-2.5-flash-lite';
+  private isModelNotFoundError(error: any): boolean {
+    const status = error?.status ?? error?.code ?? error?.error?.code;
+    if (status === 404 || status === '404') return true;
+    const message = String(error?.message ?? '').toLowerCase();
+    return (
+      message.includes('404') ||
+      message.includes('not_found') ||
+      message.includes('no longer available')
+    );
+  }
+
+  private isTimeoutError(error: any): boolean {
+    const name = String(error?.name ?? '').toLowerCase();
+    const message = String(error?.message ?? '').toLowerCase();
+    return (
+      name === 'aborterror' ||
+      name === 'timeouterror' ||
+      message.includes('aborted') ||
+      message.includes('timed out') ||
+      message.includes('timeout')
+    );
+  }
+
+  private isFallbackTriggerError(error: any): boolean {
+    return (
+      this.isTransientUnavailableError(error) ||
+      this.isModelNotFoundError(error) ||
+      this.isTimeoutError(error)
+    );
+  }
+
+  private getFallbackModels(primaryModel: string): string[] {
+    const rawList =
+      this.getEnv('GEMINI_FALLBACK_MODELS', '').trim() ||
+      this.getEnv('GEMINI_FALLBACK_MODEL', '').trim();
+
+    const defaults = ['gemini-3.1-flash-lite', 'gemini-flash-lite-latest'];
+    const candidates = rawList
+      ? rawList
+          .split(',')
+          .map((m) => m.trim())
+          .filter(Boolean)
+      : defaults;
+
+    return [...new Set(candidates)].filter((m) => m !== primaryModel);
   }
 
   private async delay(ms: number): Promise<void> {
@@ -180,11 +217,21 @@ export class ChatGeminiCompletionUtils {
     const rawDelay = Number(this.getEnv('GEMINI_RETRY_DELAY_MS', '600'));
     const retryDelayMs =
       Number.isFinite(rawDelay) && rawDelay >= 0 ? Math.floor(rawDelay) : 600;
+    const rawTimeout = Number(this.getEnv('GEMINI_TIMEOUT_MS', '15000'));
+    const timeoutMs =
+      Number.isFinite(rawTimeout) && rawTimeout >= 0
+        ? Math.floor(rawTimeout)
+        : 15000;
 
     const client = this.client;
     const invokeModel = async (
       targetModel: string,
     ): Promise<GeminiCompletionMetaResult> => {
+      const abortSignal =
+        timeoutMs > 0 && typeof AbortSignal?.timeout === 'function'
+          ? AbortSignal.timeout(timeoutMs)
+          : undefined;
+
       const result = await client.models.generateContent({
         model: targetModel,
         contents,
@@ -195,6 +242,7 @@ export class ChatGeminiCompletionUtils {
           ...(options?.expectJson
             ? { responseMimeType: 'application/json' }
             : {}),
+          ...(abortSignal ? { abortSignal } : {}),
         },
       });
 
@@ -228,35 +276,54 @@ export class ChatGeminiCompletionUtils {
     let activeModel = modelName;
 
     try {
+      let lastError: any = null;
+
+      // 1. Intento en modelo principal (+ 1 reintento corto solo si es 503)
       try {
         return await invokeModel(modelName);
       } catch (firstError: any) {
-        if (!this.isTransientUnavailableError(firstError)) {
+        if (!this.isFallbackTriggerError(firstError)) {
           throw firstError;
         }
+        lastError = firstError;
 
-        this.logger.warnMessage(
-          `Gemini 503 UNAVAILABLE en ${modelName}. Reintentando en ${retryDelayMs}ms...`,
-          'Gemini',
-        );
-        await this.delay(retryDelayMs);
-
-        try {
-          return await invokeModel(modelName);
-        } catch (retryError: any) {
-          const fallbackModel = this.getFallbackModel(modelName);
-          if (!this.isTransientUnavailableError(retryError) || !fallbackModel) {
-            throw retryError;
-          }
-
+        if (this.isTransientUnavailableError(firstError)) {
           this.logger.warnMessage(
-            `Gemini sigue saturado en ${modelName} (503). Usando modelo de respaldo: ${fallbackModel}`,
+            `Gemini 503 UNAVAILABLE en ${modelName}. Reintentando en ${retryDelayMs}ms...`,
             'Gemini',
           );
-          activeModel = fallbackModel;
-          return await invokeModel(fallbackModel);
+          await this.delay(retryDelayMs);
+
+          try {
+            return await invokeModel(modelName);
+          } catch (retryError: any) {
+            if (!this.isFallbackTriggerError(retryError)) {
+              throw retryError;
+            }
+            lastError = retryError;
+          }
         }
       }
+
+      // 2. Cascada de modelos de respaldo ante 503 / 404 / timeout
+      const fallbackModels = this.getFallbackModels(modelName);
+      for (const fallbackModel of fallbackModels) {
+        this.logger.warnMessage(
+          `Gemini falló en ${activeModel}. Probando modelo de respaldo: ${fallbackModel}`,
+          'Gemini',
+        );
+        activeModel = fallbackModel;
+        try {
+          return await invokeModel(fallbackModel);
+        } catch (fallbackError: any) {
+          if (!this.isFallbackTriggerError(fallbackError)) {
+            throw fallbackError;
+          }
+          lastError = fallbackError;
+        }
+      }
+
+      throw lastError;
     } catch (error: any) {
       if (this.isRateLimitError(error)) {
         this.logger.warnMessage(
