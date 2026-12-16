@@ -12,8 +12,8 @@ import { UpdatePackageUseCase } from '@/modules/packages/application/useCases/up
 import { PACKAGES_REPOSITORY } from '@/modules/packages/domain/ports/packagesRepository.port';
 import { MongoPackagesRepository } from '@/modules/packages/infrastructure/persistence/mongoPackages.repository';
 import { PackagesSchema } from '@/modules/packages/infrastructure/persistence/packages.schema';
-import { BackOfficePackagesController } from '@/modules/packages/presentation/http/backOfficePackages.controller';
-import { LandingPackagesController } from '@/modules/packages/presentation/http/landingPackages.controller';
+import { BackOfficePackagesController } from '@/modules/packages/infrastructure/http/backOfficePackages.controller';
+import { LandingPackagesController } from '@/modules/packages/infrastructure/http/landingPackages.controller';
 
 @Module({
   imports: [

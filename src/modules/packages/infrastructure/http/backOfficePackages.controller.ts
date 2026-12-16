@@ -18,11 +18,11 @@ import { GetPackageDetailUseCase } from '@/modules/packages/application/useCases
 import { ListAvailablePackagesUseCase } from '@/modules/packages/application/useCases/listAvailablePackages.useCase';
 import { ListPackagesPagedUseCase } from '@/modules/packages/application/useCases/listPackagesPaged.useCase';
 import { UpdatePackageUseCase } from '@/modules/packages/application/useCases/updatePackage.useCase';
-import { toActor } from '@/modules/packages/presentation/http/actor.mapper';
-import { DisablePackageDto } from '@/modules/packages/presentation/http/dto/disablePackage.dto';
-import { PackageBodyDto } from '@/modules/packages/presentation/http/dto/packageBody.dto';
-import { PackageIdParamDto } from '@/modules/packages/presentation/http/dto/packageIdParam.dto';
-import { PackagePaginationQueryDto } from '@/modules/packages/presentation/http/dto/packagePaginationQuery.dto';
+import { toActor } from '@/modules/packages/infrastructure/http/actor.mapper';
+import { DisablePackageDto } from '@/modules/packages/infrastructure/http/dto/disablePackage.dto';
+import { PackageBodyDto } from '@/modules/packages/infrastructure/http/dto/packageBody.dto';
+import { PackageIdParamDto } from '@/modules/packages/infrastructure/http/dto/packageIdParam.dto';
+import { PackagePaginationQueryDto } from '@/modules/packages/infrastructure/http/dto/packagePaginationQuery.dto';
 import { AuthDto } from '@/Shared/Infrastructure/Common/Dto/Auth.dto';
 import { GetAuth } from '@/Shared/Infrastructure/Decorator/Auth.decorator';
 import { JwtAuthGuard } from '@/Shared/Infrastructure/Jwt/Guards/JwtAuth.guard';
