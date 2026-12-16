@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Get,
@@ -185,12 +186,22 @@ export class ChatBotController {
   async uploadImage(
     @GetAuth() auth: AuthDto,
     @Param() { chatId }: ChatIdParamDto,
-    @Body() body: ChatImageUploadDto,
+    @Req() req: { file?: SendChatMessageFile | null },
   ) {
+    const file = req.file;
+    if (!file) {
+      throw new BadRequestException('Image file is required');
+    }
+
     const response = await this.uploadChatImage.execute(
       toChatActor(auth),
       chatId,
-      body.file,
+      {
+        originalname: file.originalname,
+        mimetype: file.mimetype,
+        size: file.size,
+        buffer: Buffer.from(file.bufferBase64, 'base64'),
+      },
     );
     return successResponse(this.i18n, 'message.created', response);
   }

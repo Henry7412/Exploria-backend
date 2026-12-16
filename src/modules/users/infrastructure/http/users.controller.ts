@@ -1,8 +1,10 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Post,
   Put,
+  Req,
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
@@ -17,6 +19,13 @@ import { GetAuth } from '@/Shared/Infrastructure/Decorator/Auth.decorator';
 import { TransformBodyImageFileInterceptor } from '@/Shared/Infrastructure/Interceptor/TransformBodyImageFileInterceptor';
 import { JwtAuthGuard } from '@/Shared/Infrastructure/Jwt/Guards/JwtAuth.guard';
 import { successResponse } from '@/Shared/Infrastructure/Response/Response.json';
+
+interface UploadedImageRequestFile {
+  originalname?: string;
+  mimetype: string;
+  size: number;
+  bufferBase64: string;
+}
 
 @Controller()
 export class UsersController {
@@ -41,11 +50,21 @@ export class UsersController {
   @UseGuards(JwtAuthGuard)
   @Post('user/picture')
   @UseInterceptors(new TransformBodyImageFileInterceptor(UserPictureDto))
-  async picture(@GetAuth() auth: AuthDto, @Body() body: UserPictureDto) {
-    const uploaded = await this.uploadUserPicture.execute(
-      String(auth._id),
-      body.file,
-    );
+  async picture(
+    @GetAuth() auth: AuthDto,
+    @Req() req: { file?: UploadedImageRequestFile | null },
+  ) {
+    const file = req.file;
+    if (!file) {
+      throw new BadRequestException('Image file is required');
+    }
+
+    const uploaded = await this.uploadUserPicture.execute(String(auth._id), {
+      originalname: file.originalname,
+      mimetype: file.mimetype,
+      size: file.size,
+      buffer: Buffer.from(file.bufferBase64, 'base64'),
+    });
 
     return successResponse(this.i18n, 'message.updated', uploaded);
   }

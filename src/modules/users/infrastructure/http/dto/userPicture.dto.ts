@@ -1,8 +1,8 @@
-import { IsNotEmpty } from 'class-validator';
+import { IsOptional } from 'class-validator';
 
 import { UploadFileInput } from '@/modules/users/domain/ports/userPictureStorage.port';
 
 export class UserPictureDto {
-  @IsNotEmpty()
-  file: UploadFileInput;
+  @IsOptional()
+  file?: UploadFileInput;
 }

@@ -17,8 +17,8 @@ export class AudioUploadDto {
 }
 
 export class ChatImageUploadDto {
-  @IsNotEmpty()
-  file: ChatImageFileInput;
+  @IsOptional()
+  file?: ChatImageFileInput;
 }
 
 export class TextToSpeechDto {
