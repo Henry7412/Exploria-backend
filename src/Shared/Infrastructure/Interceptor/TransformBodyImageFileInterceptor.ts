@@ -59,14 +59,14 @@ export class TransformBodyImageFileInterceptor<T> implements NestInterceptor {
       return throwError(
         () =>
           new BadRequestException(
-            `Invalid image format: ${mimetype}. Allowed: ${this.allowedMimeTypes.join(', ')}`,
+            `Formato de imagen no permitido (${mimetype}). Usa JPG, PNG o WEBP.`,
           ),
       );
     }
 
     if (typeof incomingFile.toBuffer !== 'function') {
       return throwError(
-        () => new BadRequestException('Invalid uploaded file payload'),
+        () => new BadRequestException('Archivo de imagen inválido.'),
       );
     }
 
@@ -77,7 +77,7 @@ export class TransformBodyImageFileInterceptor<T> implements NestInterceptor {
         return throwError(
           () =>
             new BadRequestException(
-              `Image file is too large (max ${Math.floor(this.maxBytes / (1024 * 1024))}MB)`,
+              `La imagen supera el tamaño máximo permitido (${Math.floor(this.maxBytes / (1024 * 1024))} MB).`,
             ),
         );
       }
@@ -95,7 +95,7 @@ export class TransformBodyImageFileInterceptor<T> implements NestInterceptor {
       return next.handle().pipe(catchError((err) => throwError(() => err)));
     } catch {
       return throwError(
-        () => new BadRequestException('File processing failed'),
+        () => new BadRequestException('No se pudo procesar la imagen subida.'),
       );
     }
   }
