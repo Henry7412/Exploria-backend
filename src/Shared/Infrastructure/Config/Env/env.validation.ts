@@ -56,6 +56,18 @@ export class EnvironmentVariables {
   @IsNotEmpty()
   HASH_JWT_AUTH: string;
 
+  @IsOptional()
+  @IsString()
+  JWT_EXPIRES_IN?: string;
+
+  @IsOptional()
+  @IsString()
+  JWT_REFRESH_SECRET?: string;
+
+  @IsOptional()
+  @IsString()
+  JWT_REFRESH_EXPIRES_IN?: string;
+
   // Auth / reset password
   @IsOptional()
   @IsString()

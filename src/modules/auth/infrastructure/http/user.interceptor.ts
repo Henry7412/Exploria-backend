@@ -36,7 +36,9 @@ export class UserInterceptor implements NestInterceptor {
         payload.emailOrPhone ?? '',
       );
     } catch {
-      throw new UnauthorizedException('Invalid or expired token');
+      throw new UnauthorizedException(
+        'Tu sesión ha expirado. Por favor, inicia sesión nuevamente.',
+      );
     }
 
     return next.handle();

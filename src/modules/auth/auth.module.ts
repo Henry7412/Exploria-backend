@@ -1,11 +1,14 @@
 import { Module } from '@nestjs/common';
 import { APP_INTERCEPTOR } from '@nestjs/core';
 
+import { AuthSessionService } from '@/modules/auth/application/services/authSession.service';
 import { ForgotPasswordUseCase } from '@/modules/auth/application/useCases/forgotPassword.useCase';
+import { RefreshSessionUseCase } from '@/modules/auth/application/useCases/refreshSession.useCase';
 import { RegisterUserUseCase } from '@/modules/auth/application/useCases/registerUser.useCase';
 import { ResetPasswordUseCase } from '@/modules/auth/application/useCases/resetPassword.useCase';
 import { ResolveAuthUserUseCase } from '@/modules/auth/application/useCases/resolveAuthUser.useCase';
 import { SignInUseCase } from '@/modules/auth/application/useCases/signIn.useCase';
+import { SignOutUseCase } from '@/modules/auth/application/useCases/signOut.useCase';
 import { AUTH_CACHE } from '@/modules/auth/domain/ports/authCache.port';
 import { MAIL_SENDER } from '@/modules/auth/domain/ports/mailSender.port';
 import { PASSWORD_HASHER } from '@/modules/auth/domain/ports/passwordHasher.port';
@@ -31,6 +34,9 @@ import { MailService } from '@/Shared/Infrastructure/Mail/Mail.service';
     ForgotPasswordUseCase,
     ResetPasswordUseCase,
     ResolveAuthUserUseCase,
+    AuthSessionService,
+    RefreshSessionUseCase,
+    SignOutUseCase,
     JwtStrategy,
     MailService,
     { provide: PASSWORD_HASHER, useClass: BcryptPasswordHasher },

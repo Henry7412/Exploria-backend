@@ -8,7 +8,20 @@ export interface AuthTokenPayload {
   role?: UserRoleEnum;
 }
 
+export interface RefreshTokenPayload {
+  sub: string;
+  jti: string;
+  emailOrPhone?: string;
+  role?: UserRoleEnum;
+}
+
 export interface TokenServicePort {
+  /** Firma un access token de corta duración. */
   sign(payload: AuthTokenPayload): string;
+  /** Verifica un access token (rechaza refresh tokens). */
   verify(token: string): AuthTokenPayload;
+  /** Firma un refresh token de larga duración identificado por `jti`. */
+  signRefresh(payload: RefreshTokenPayload): string;
+  /** Verifica un refresh token (rechaza access tokens). */
+  verifyRefresh(token: string): RefreshTokenPayload;
 }

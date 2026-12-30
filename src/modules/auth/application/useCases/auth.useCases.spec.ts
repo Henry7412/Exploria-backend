@@ -1,11 +1,15 @@
+import { AuthSessionService } from '@/modules/auth/application/services/authSession.service';
 import { ForgotPasswordUseCase } from '@/modules/auth/application/useCases/forgotPassword.useCase';
+import { RefreshSessionUseCase } from '@/modules/auth/application/useCases/refreshSession.useCase';
 import { RegisterUserUseCase } from '@/modules/auth/application/useCases/registerUser.useCase';
 import { ResetPasswordUseCase } from '@/modules/auth/application/useCases/resetPassword.useCase';
 import { ResolveAuthUserUseCase } from '@/modules/auth/application/useCases/resolveAuthUser.useCase';
 import { SignInUseCase } from '@/modules/auth/application/useCases/signIn.useCase';
+import { SignOutUseCase } from '@/modules/auth/application/useCases/signOut.useCase';
 import {
   AuthUserNotFoundError,
   InvalidCredentialsError,
+  InvalidRefreshTokenError,
   InvalidResetTokenError,
   UserAlreadyExistsError,
 } from '@/modules/auth/domain/errors/auth.errors';
@@ -14,6 +18,7 @@ import { MailSenderPort } from '@/modules/auth/domain/ports/mailSender.port';
 import { PasswordHasherPort } from '@/modules/auth/domain/ports/passwordHasher.port';
 import {
   AuthTokenPayload,
+  RefreshTokenPayload,
   TokenServicePort,
 } from '@/modules/auth/domain/ports/tokenService.port';
 import {
@@ -123,6 +128,14 @@ class FakeTokens implements TokenServicePort {
   verify(token: string): AuthTokenPayload {
     return { sub: token.replace('jwt:', '') };
   }
+  signRefresh(payload: RefreshTokenPayload): string {
+    return `refresh:${payload.sub}:${payload.jti}`;
+  }
+  verifyRefresh(token: string): RefreshTokenPayload {
+    const [kind, sub, jti] = token.split(':');
+    if (kind !== 'refresh' || !sub || !jti) throw new Error('invalid');
+    return { sub, jti };
+  }
 }
 
 class FakeMail implements MailSenderPort {
@@ -139,6 +152,7 @@ const fakeConfig = {
     passwordResetTtlMinutes: 15,
   },
   awsS3: { publicUrl: 'https://cdn.test' },
+  jwt: { refreshTtlSeconds: 604800 },
 } as unknown as AppConfigService;
 
 describe('auth use cases', () => {
@@ -184,12 +198,17 @@ describe('auth use cases', () => {
       password: 'secret123',
     });
 
-    const signIn = new SignInUseCase(users, hasher, tokens, fakeConfig);
+    const signIn = new SignInUseCase(
+      users,
+      hasher,
+      new AuthSessionService(tokens, cache, fakeConfig),
+    );
     const res = await signIn.execute({
       emailOrPhone: 'ana@test.com',
       password: 'secret123',
     });
     expect(res.accessToken).toBe('jwt:u1');
+    expect(res.refreshToken).toMatch(/^refresh:u1:/);
 
     await expect(
       signIn.execute({ emailOrPhone: 'ana@test.com', password: 'wrong' }),
@@ -240,5 +259,47 @@ describe('auth use cases', () => {
     const first = await resolve.execute('ana@test.com');
     expect(first._id).toBe('u1');
     expect(cache.data.has('u1')).toBe(true);
+  });
+
+  it('rota el refresh token, rechaza reutilizarlo y lo revoca al cerrar sesión', async () => {
+    await new RegisterUserUseCase(users, hasher).execute({
+      names: 'Ana',
+      lastNames: 'Lopez',
+      emailOrPhone: 'ana@test.com',
+      password: 'secret123',
+    });
+
+    const sessions = new AuthSessionService(tokens, cache, fakeConfig);
+    const login = await new SignInUseCase(users, hasher, sessions).execute({
+      emailOrPhone: 'ana@test.com',
+      password: 'secret123',
+    });
+
+    const refresh = new RefreshSessionUseCase(tokens, users, sessions);
+    const rotated = await refresh.execute(login.refreshToken);
+    expect(rotated.accessToken).toBe('jwt:u1');
+    expect(rotated.refreshToken).not.toBe(login.refreshToken);
+
+    // El refresh token anterior ya fue rotado: no puede reutilizarse.
+    await expect(refresh.execute(login.refreshToken)).rejects.toBeInstanceOf(
+      InvalidRefreshTokenError,
+    );
+    await expect(refresh.execute('basura')).rejects.toBeInstanceOf(
+      InvalidRefreshTokenError,
+    );
+    await expect(refresh.execute(undefined)).rejects.toBeInstanceOf(
+      InvalidRefreshTokenError,
+    );
+
+    // Logout revoca el refresh token vigente.
+    await new SignOutUseCase(tokens, sessions).execute(rotated.refreshToken);
+    await expect(refresh.execute(rotated.refreshToken)).rejects.toBeInstanceOf(
+      InvalidRefreshTokenError,
+    );
+
+    // Logout es idempotente.
+    await expect(
+      new SignOutUseCase(tokens, sessions).execute('token-invalido'),
+    ).resolves.toEqual({ ok: true });
   });
 });

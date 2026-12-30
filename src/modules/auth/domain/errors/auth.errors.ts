@@ -29,3 +29,9 @@ export class UnauthorizedAuthError extends DomainError {
     super('UNAUTHORIZED', 'validation.unauthorized');
   }
 }
+
+export class InvalidRefreshTokenError extends DomainError {
+  constructor() {
+    super('UNAUTHORIZED', 'validation.unauthorized');
+  }
+}

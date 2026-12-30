@@ -3,6 +3,17 @@ import { ConfigService } from '@nestjs/config';
 
 import { EnvironmentVariables } from './env.validation';
 
+/** Convierte duraciones tipo `30m`, `7d`, `3600` a segundos. */
+export function durationToSeconds(value: string, fallback: number): number {
+  const match = /^(\d+)\s*([smhd])?$/i.exec(value.trim());
+  if (!match) return fallback;
+  const amount = Number(match[1]);
+  const unit = (match[2] ?? 's').toLowerCase();
+  const factor =
+    unit === 'd' ? 86400 : unit === 'h' ? 3600 : unit === 'm' ? 60 : 1;
+  return amount * factor;
+}
+
 /**
  * Acceso tipado a la configuración. Ninguna clase de negocio debería leer
  * `process.env` directamente: debe inyectar este servicio.
@@ -83,9 +94,20 @@ export class AppConfigService {
   }
 
   get jwt() {
+    const secret = this.config.get('HASH_JWT_AUTH', { infer: true });
+    const refreshExpiresIn =
+      this.config.get('JWT_REFRESH_EXPIRES_IN', { infer: true })?.trim() ||
+      '7d';
+
     return {
-      secret: this.config.get('HASH_JWT_AUTH', { infer: true }),
-      expiresIn: '24h' as const,
+      secret,
+      expiresIn:
+        this.config.get('JWT_EXPIRES_IN', { infer: true })?.trim() || '30m',
+      refreshSecret:
+        this.config.get('JWT_REFRESH_SECRET', { infer: true })?.trim() ||
+        `${secret}_refresh`,
+      refreshExpiresIn,
+      refreshTtlSeconds: durationToSeconds(refreshExpiresIn, 7 * 24 * 3600),
     };
   }
 
