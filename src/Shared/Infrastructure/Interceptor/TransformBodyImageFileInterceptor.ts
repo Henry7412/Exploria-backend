@@ -10,9 +10,19 @@ import { validate } from 'class-validator';
 import { Observable, throwError } from 'rxjs';
 import { catchError } from 'rxjs/operators';
 
+export interface ProcessedImageFile {
+  fieldname: string;
+  originalname: string;
+  encoding: string;
+  mimetype: string;
+  size: number;
+  bufferBase64: string;
+}
+
 @Injectable()
 export class TransformBodyImageFileInterceptor<T> implements NestInterceptor {
-  private readonly maxBytes = 5 * 1024 * 1024; // 5MB
+  private readonly maxBytes = 5 * 1024 * 1024; // 5MB por imagen
+  private readonly maxFiles = 5;
   private readonly allowedMimeTypes = [
     'image/jpeg',
     'image/jpg',
@@ -29,7 +39,7 @@ export class TransformBodyImageFileInterceptor<T> implements NestInterceptor {
     const request = context.switchToHttp().getRequest<any>();
     const { body } = request;
 
-    const incomingFile = body?.file;
+    const incomingFiles = extractFiles(body || {});
 
     const dtoInstance = plainToInstance(this.dto, extractFields(body || {}));
     const errors = await validate(dtoInstance as object);
@@ -47,58 +57,99 @@ export class TransformBodyImageFileInterceptor<T> implements NestInterceptor {
       );
     }
 
-    if (!incomingFile) {
+    if (incomingFiles.length === 0) {
       request.body = dtoInstance;
-      request.file = null; // por claridad
+      request.file = null;
+      request.files = [];
       return next.handle().pipe(catchError((err) => throwError(() => err)));
     }
 
-    const { mimetype, fieldname, filename, encoding } = incomingFile;
-
-    if (!this.allowedMimeTypes.includes(mimetype)) {
+    if (incomingFiles.length > this.maxFiles) {
       return throwError(
         () =>
           new BadRequestException(
-            `Invalid image format: ${mimetype}. Allowed: ${this.allowedMimeTypes.join(', ')}`,
+            `Puedes adjuntar hasta ${this.maxFiles} imágenes por mensaje.`,
           ),
       );
     }
 
-    if (typeof incomingFile.toBuffer !== 'function') {
-      return throwError(
-        () => new BadRequestException('Invalid uploaded file payload'),
-      );
-    }
+    const processedFiles: ProcessedImageFile[] = [];
 
-    try {
-      const buff = await incomingFile.toBuffer();
+    for (const incomingFile of incomingFiles) {
+      const { mimetype, fieldname, filename, encoding } = incomingFile;
 
-      if (buff.length > this.maxBytes) {
+      if (!this.allowedMimeTypes.includes(String(mimetype || ''))) {
         return throwError(
           () =>
             new BadRequestException(
-              `Image file is too large (max ${Math.floor(this.maxBytes / (1024 * 1024))}MB)`,
+              `Formato de imagen no permitido (${mimetype}). Usa JPG, PNG o WEBP.`,
             ),
         );
       }
 
-      request.file = {
-        fieldname,
-        originalname: filename,
-        encoding,
-        mimetype,
-        size: buff.length,
-        bufferBase64: buff.toString('base64'),
-      };
+      if (typeof incomingFile.toBuffer !== 'function') {
+        return throwError(
+          () => new BadRequestException('Archivo de imagen inválido.'),
+        );
+      }
 
-      request.body = dtoInstance;
-      return next.handle().pipe(catchError((err) => throwError(() => err)));
-    } catch {
-      return throwError(
-        () => new BadRequestException('File processing failed'),
-      );
+      try {
+        const buff: Buffer = await incomingFile.toBuffer();
+
+        if (buff.length > this.maxBytes) {
+          return throwError(
+            () =>
+              new BadRequestException(
+                `La imagen supera el tamaño máximo permitido (${Math.floor(this.maxBytes / (1024 * 1024))} MB).`,
+              ),
+          );
+        }
+
+        processedFiles.push({
+          fieldname,
+          originalname: filename,
+          encoding,
+          mimetype,
+          size: buff.length,
+          bufferBase64: buff.toString('base64'),
+        });
+      } catch {
+        return throwError(
+          () =>
+            new BadRequestException('No se pudo procesar la imagen subida.'),
+        );
+      }
+    }
+
+    request.files = processedFiles;
+    request.file = processedFiles[0] ?? null;
+    request.body = dtoInstance;
+    return next.handle().pipe(catchError((err) => throwError(() => err)));
+  }
+}
+
+function isMultipartFile(item: any): boolean {
+  return Boolean(
+    item &&
+    typeof item === 'object' &&
+    (item.type === 'file' || typeof item.toBuffer === 'function'),
+  );
+}
+
+function extractFiles(input: Record<string, any>): any[] {
+  const collected: any[] = [];
+  for (const key of ['file', 'files']) {
+    const raw = input?.[key];
+    if (!raw) continue;
+    if (Array.isArray(raw)) {
+      for (const item of raw) {
+        if (isMultipartFile(item)) collected.push(item);
+      }
+    } else if (isMultipartFile(raw)) {
+      collected.push(raw);
     }
   }
+  return collected;
 }
 
 function extractFields(input: Record<string, any>): Record<string, any> {

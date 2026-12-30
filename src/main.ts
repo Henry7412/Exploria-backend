@@ -8,8 +8,8 @@ import { useContainer } from 'class-validator';
 
 import { AppModule } from '@/app.module';
 import { AdapterConfigMain } from '@/Shared/Infrastructure/Config/AdapterConfig.main';
-
-const port = process.env.PORT || 3001;
+import { AppConfigService } from '@/Shared/Infrastructure/Config/Env/AppConfig.service';
+import { setupSwagger } from '@/Shared/Infrastructure/Config/SwaggerConfig.main';
 
 async function bootstrap(): Promise<void> {
   const logger = new Logger('Bootstrap');
@@ -35,6 +35,8 @@ async function bootstrap(): Promise<void> {
 
     logger.log('⚙️  Applying adapter configuration...');
     app = await AdapterConfigMain(app);
+    setupSwagger(app);
+    const port = app.get(AppConfigService).port;
 
     logger.log(`🌐 Starting server on port ${port}...`);
     await app.listen(port, '0.0.0.0');

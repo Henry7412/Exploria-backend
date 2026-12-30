@@ -58,6 +58,8 @@ report.[0-9]*.[0-9]*.[0-9]*.[0-9]*.json
 
 .pnpm-store
 
+secrets/*
+!secrets/*.example.json
 src/Storage/Credentials/*.json
 
 # ngrok
@@ -65,8 +67,8 @@ ngrok.yml
 .ngrok*
 
 # Uploads / storage
-uploads/
-storage/
+/uploads/
+/storage/
 public/uploads/
 src/Storage/Uploads/
 

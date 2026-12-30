@@ -1,12 +1,16 @@
 import { Module } from '@nestjs/common';
-import { JwtModule as jwtModule } from '@nestjs/jwt';
+import { JwtModule as jwtModule, JwtSignOptions } from '@nestjs/jwt';
+
+import { AppConfigService } from '@/Shared/Infrastructure/Config/Env/AppConfig.service';
 
 const jwtRegister = jwtModule.registerAsync({
   imports: [],
-  inject: [],
-  useFactory: () => ({
-    secret: process.env.HASH_JWT_AUTH,
-    signOptions: { expiresIn: '24h' },
+  inject: [AppConfigService],
+  useFactory: (config: AppConfigService) => ({
+    secret: config.jwt.secret,
+    signOptions: {
+      expiresIn: config.jwt.expiresIn as JwtSignOptions['expiresIn'],
+    },
   }),
 });
 

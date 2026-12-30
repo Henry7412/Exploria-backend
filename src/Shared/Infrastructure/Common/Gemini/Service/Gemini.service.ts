@@ -6,7 +6,7 @@ import {
   GeminiCompletionOptions,
   GeminiPart,
 } from '@/Shared/Infrastructure/Common/Gemini/Utils/ChatGeminiCompletion.utils';
-import { GeminiRecommendationsPrompts } from '@/Shared/Infrastructure/Common/Gemini/Promps/GeminiRecommendations.prompts';
+import { GeminiRecommendationsPrompts } from '@/Shared/Infrastructure/Common/Gemini/Prompts/GeminiRecommendations.prompts';
 
 type HistoryMsgLegacy = {
   role: 'user' | 'model' | 'system';
@@ -52,6 +52,7 @@ export class GeminiService {
     promptConfig: any,
     alternativesConfig: any[] = [],
     logged: boolean = false,
+    conversationHistory: string[] = [],
   ) {
     const { system, user } =
       this.geminiRecommendationsPrompts.generateRecommendationPrompt(
@@ -62,6 +63,7 @@ export class GeminiService {
         promptConfig,
         alternativesConfig,
         logged,
+        conversationHistory,
       );
 
     return await this.geminiUtils.geminiClassicPrompt(system, user);

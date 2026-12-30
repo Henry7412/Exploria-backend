@@ -10,6 +10,9 @@ import rateLimit from '@fastify/rate-limit';
 
 import { HttpAdapterAllExceptionFilter } from '@/Shared/Infrastructure/ExceptionFilter/HttpAdapterAll.ExceptionFilter';
 import { ResponseInterceptor } from '@/Shared/Infrastructure/Interceptor/Response.interceptor';
+import { AppConfigService } from '@/Shared/Infrastructure/Config/Env/AppConfig.service';
+import { DomainErrorFilter } from '@/Shared/Infrastructure/ExceptionFilter/DomainError.filter';
+import { I18nService } from 'nestjs-i18n';
 
 export const sanitizeString = (str: string): string =>
   str
@@ -89,7 +92,10 @@ export async function AdapterConfigMain(
 
   const httpAdapter = app.get(HttpAdapterHost);
 
-  app.useGlobalFilters(new HttpAdapterAllExceptionFilter(httpAdapter));
+  app.useGlobalFilters(
+    new HttpAdapterAllExceptionFilter(httpAdapter),
+    new DomainErrorFilter(httpAdapter, app.get(I18nService)),
+  );
 
   app.useGlobalInterceptors(new ResponseInterceptor());
 
@@ -97,13 +103,11 @@ export async function AdapterConfigMain(
     type: VersioningType.URI,
   });
 
-  const corsOrigins = process.env.FRONTEND_URL
-    ? process.env.FRONTEND_URL.split(',').map((origin) => origin.trim())
-    : true;
+  const config = app.get(AppConfigService);
 
   app.enableCors({
     methods: ['GET', 'POST', 'PUT', 'DELETE'],
-    origin: corsOrigins,
+    origin: config.corsOrigins,
     credentials: true,
     maxAge: 86400,
   });
@@ -174,7 +178,7 @@ export async function AdapterConfigMain(
   });
 
   await app.register(rateLimit, {
-    max: process.env.NODE_ENV === 'production' ? 100 : 1000,
+    max: config.rateLimitMax,
     timeWindow: '3 minute',
     keyGenerator: (request) => request.ip,
     hook: 'onRequest',

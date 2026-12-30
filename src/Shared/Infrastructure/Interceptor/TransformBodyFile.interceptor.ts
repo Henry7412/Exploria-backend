@@ -28,11 +28,15 @@ export class TransformBodyFileInterceptor<T> implements NestInterceptor {
 
     if (!incomingFile) {
       return throwError(
-        () => new BadRequestException('Audio file is required'),
+        () => new BadRequestException('Debes enviar un archivo de audio.'),
       );
     }
 
     const { mimetype, fieldname, filename, encoding } = incomingFile;
+    const normalizedMimeType = String(mimetype || '')
+      .split(';')[0]
+      .trim()
+      .toLowerCase();
 
     const allowedMimeTypes = [
       'audio/mpeg', // mp3
@@ -40,25 +44,28 @@ export class TransformBodyFileInterceptor<T> implements NestInterceptor {
       'audio/wav',
       'audio/x-wav',
       'audio/webm',
+      'video/webm',
       'audio/ogg',
+      'audio/opus',
+      'application/ogg',
       'audio/mp4',
+      'audio/m4a',
+      'audio/x-m4a',
       'audio/aac',
     ];
 
-    if (!allowedMimeTypes.includes(mimetype)) {
+    if (!allowedMimeTypes.includes(normalizedMimeType)) {
       return throwError(
         () =>
           new BadRequestException(
-            `Invalid audio format: ${mimetype}. Allowed: ${allowedMimeTypes.join(
-              ', ',
-            )}`,
+            `Formato de audio no permitido (${mimetype}).`,
           ),
       );
     }
 
     if (typeof incomingFile.toBuffer !== 'function') {
       return throwError(
-        () => new BadRequestException('Invalid uploaded file payload'),
+        () => new BadRequestException('Archivo de audio inválido.'),
       );
     }
 
@@ -68,7 +75,7 @@ export class TransformBodyFileInterceptor<T> implements NestInterceptor {
         fieldname,
         originalname: filename,
         encoding,
-        mimetype,
+        mimetype: normalizedMimeType,
         buffer: buff,
         size: buff.length,
       };
@@ -76,12 +83,16 @@ export class TransformBodyFileInterceptor<T> implements NestInterceptor {
       const MAX_BYTES = 10 * 1024 * 1024;
       if (file.size > MAX_BYTES) {
         return throwError(
-          () => new BadRequestException('Audio file is too large (max 10MB)'),
+          () =>
+            new BadRequestException(
+              'El archivo de audio supera el tamaño máximo permitido (10 MB).',
+            ),
         );
       }
     } catch {
       return throwError(
-        () => new BadRequestException('File processing failed'),
+        () =>
+          new BadRequestException('No se pudo procesar el archivo de audio.'),
       );
     }
 
