@@ -12,6 +12,7 @@ import {
   CreditDetailView,
   CreditListRowView,
   CreditsRepositoryPort,
+  UserCreditsBalance,
 } from '@/modules/credits/domain/ports/creditsRepository.port';
 import {
   CreditLean,
@@ -161,7 +162,6 @@ export class MongoCreditsRepository implements CreditsRepositoryPort {
   ): Promise<{ items: CreditListRowView[]; total: number }> {
     const skip = (page - 1) * pageSize;
     const baseMatch = {
-      active: true,
       orderCode: { $exists: true, $ne: null },
     };
 
@@ -244,26 +244,57 @@ export class MongoCreditsRepository implements CreditsRepositoryPort {
     return { items, total };
   }
 
+  async getUserBalance(userId: string): Promise<UserCreditsBalance> {
+    if (!Types.ObjectId.isValid(userId)) {
+      return { availableCredits: 0, pendingCredits: 0 };
+    }
+
+    const userObjectId = new Types.ObjectId(userId);
+    const [availableAgg, pendingAgg] = await Promise.all([
+      this.model
+        .aggregate<{ total: number }>([
+          {
+            $match: {
+              active: true,
+              quantity: { $gt: 0 },
+              userId: userObjectId,
+              $or: [
+                { payment: PaymentStatusEnum.PAID },
+                { payment: { $exists: false } },
+                { payment: null },
+              ],
+            },
+          },
+          { $group: { _id: null, total: { $sum: '$quantity' } } },
+        ])
+        .exec(),
+      this.model
+        .aggregate<{ total: number }>([
+          {
+            $match: {
+              quantity: { $gt: 0 },
+              userId: userObjectId,
+              payment: PaymentStatusEnum.REQUESTED,
+            },
+          },
+          { $group: { _id: null, total: { $sum: '$quantity' } } },
+        ])
+        .exec(),
+    ]);
+
+    return {
+      availableCredits: availableAgg[0]?.total ?? 0,
+      pendingCredits: pendingAgg[0]?.total ?? 0,
+    };
+  }
+
   async hasAvailableCredits(
     userId: string,
     quantity: number,
   ): Promise<boolean> {
     if (!Types.ObjectId.isValid(userId)) return false;
-
-    const found = await this.model
-      .exists({
-        active: true,
-        quantity: { $gte: quantity },
-        userId: new Types.ObjectId(userId),
-        $or: [
-          { payment: PaymentStatusEnum.PAID },
-          { payment: { $exists: false } },
-          { payment: null },
-        ],
-      })
-      .exec();
-
-    return Boolean(found);
+    const { availableCredits } = await this.getUserBalance(userId);
+    return availableCredits >= quantity;
   }
 
   async consumeCreditDynamic(
@@ -275,9 +306,8 @@ export class MongoCreditsRepository implements CreditsRepositoryPort {
     }
 
     const userObjectId = new Types.ObjectId(actor._id.toString());
-    const filter = {
+    const baseValidFilter = {
       active: true,
-      quantity: { $gte: quantity },
       userId: userObjectId,
       $or: [
         { payment: PaymentStatusEnum.PAID },
@@ -286,10 +316,10 @@ export class MongoCreditsRepository implements CreditsRepositoryPort {
       ],
     };
 
-    const logEntry = {
+    const buildLogEntry = (deducted: number) => ({
       status: CreditStatusEnum.CONSUMED,
       provide: CreditProvideEnum.CONSUME,
-      quantity: -quantity,
+      quantity: -deducted,
       createdAt: new Date(),
       createdBy: {
         names: actor.names ?? '',
@@ -297,28 +327,109 @@ export class MongoCreditsRepository implements CreditsRepositoryPort {
         picture: actor.picturePath ?? '',
         userId: userObjectId,
       },
-    };
+    });
 
-    const updated = await this.model
+    // Camino rápido atómico: un solo bloque cubre todo el monto (orden FIFO).
+    const singleUpdated = await this.model
       .findOneAndUpdate(
-        filter,
+        { ...baseValidFilter, quantity: { $gte: quantity } },
         {
           $inc: { quantity: -quantity },
           $set: {
             status: CreditStatusEnum.CONSUMED,
             provide: CreditProvideEnum.CONSUME,
           },
-          $push: { logs: logEntry },
+          $push: { logs: buildLogEntry(quantity) },
         },
-        { new: true },
+        { new: true, sort: { createdAt: 1 } },
       )
       .lean<CreditLean>()
       .exec();
 
-    if (!updated) {
+    if (singleUpdated) {
+      return toCreditEntity(singleUpdated);
+    }
+
+    // Camino multi-bloque FIFO: verifica que la suma total alcance y descuenta en cascada.
+    const { availableCredits } = await this.getUserBalance(
+      userObjectId.toString(),
+    );
+    if (availableCredits < quantity) {
       throw new BadRequestException('Insufficient credits');
     }
 
-    return toCreditEntity(updated);
+    const buckets = await this.model
+      .find({ ...baseValidFilter, quantity: { $gt: 0 } })
+      .sort({ createdAt: 1 })
+      .lean<CreditLean[]>()
+      .exec();
+
+    let remaining = quantity;
+    let lastUpdated: CreditLean | null = null;
+
+    for (const bucket of buckets) {
+      if (remaining <= 0) break;
+      const toDeduct = Math.min(bucket.quantity, remaining);
+      if (toDeduct <= 0) continue;
+
+      const updated = await this.model
+        .findOneAndUpdate(
+          { _id: bucket._id, quantity: { $gte: toDeduct } },
+          {
+            $inc: { quantity: -toDeduct },
+            $set: {
+              status: CreditStatusEnum.CONSUMED,
+              provide: CreditProvideEnum.CONSUME,
+            },
+            $push: { logs: buildLogEntry(toDeduct) },
+          },
+          { new: true },
+        )
+        .lean<CreditLean>()
+        .exec();
+
+      if (updated) {
+        lastUpdated = updated;
+        remaining -= toDeduct;
+      }
+    }
+
+    if (remaining > 0 || !lastUpdated) {
+      throw new BadRequestException('Insufficient credits');
+    }
+
+    return toCreditEntity(lastUpdated);
+  }
+
+  async activateBySubscriptionId(subscriptionId: string): Promise<void> {
+    if (!Types.ObjectId.isValid(subscriptionId)) return;
+    await this.model
+      .updateMany(
+        { subscriptionId: new Types.ObjectId(subscriptionId) },
+        {
+          $set: {
+            active: true,
+            payment: PaymentStatusEnum.PAID,
+            updatedAt: new Date(),
+          },
+        },
+      )
+      .exec();
+  }
+
+  async cancelBySubscriptionId(subscriptionId: string): Promise<void> {
+    if (!Types.ObjectId.isValid(subscriptionId)) return;
+    await this.model
+      .updateMany(
+        { subscriptionId: new Types.ObjectId(subscriptionId) },
+        {
+          $set: {
+            active: false,
+            payment: PaymentStatusEnum.CANCELED,
+            updatedAt: new Date(),
+          },
+        },
+      )
+      .exec();
   }
 }

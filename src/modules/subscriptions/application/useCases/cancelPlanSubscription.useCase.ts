@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
 
 import { CreateNotificationsUseCase } from '@/modules/notifications/application/useCases/createNotifications.useCase';
 import {
@@ -6,6 +6,10 @@ import {
   PlansRepositoryPort,
 } from '@/modules/plans/domain/ports/plansRepository.port';
 import { SubscriptionActor } from '@/modules/subscriptions/domain/entities/subscription.entity';
+import {
+  SUBSCRIPTION_CREDITS_GRANTER,
+  SubscriptionCreditsGranterPort,
+} from '@/modules/subscriptions/domain/ports/subscriptionCreditsGranter.port';
 import {
   SUBSCRIPTIONS_REPOSITORY,
   SubscriptionsRepositoryPort,
@@ -21,6 +25,9 @@ export class CancelPlanSubscriptionUseCase {
     @Inject(PLANS_REPOSITORY)
     private readonly plans: PlansRepositoryPort,
     private readonly createNotifications: CreateNotificationsUseCase,
+    @Optional()
+    @Inject(SUBSCRIPTION_CREDITS_GRANTER)
+    private readonly creditsGranter?: SubscriptionCreditsGranterPort,
   ) {}
 
   async execute(
@@ -41,11 +48,13 @@ export class CancelPlanSubscriptionUseCase {
       actor,
     );
 
+    await this.creditsGranter?.cancelForSubscription?.(subscriptionId);
+
     await this.createNotifications.execute([
       {
         type: NotificationTypesEnum.SUBSCRIPTION_PURCHASE_CANCELLED,
-        userId: actorId,
-        message: `Se te han acreditado ${plan?.credits ?? 0} créditos en tu cuenta.`,
+        userId: subscription.userId ?? actorId,
+        message: `Tu solicitud de suscripción (${plan?.credits ?? 0} créditos) fue cancelada.`,
         createdBy: {
           names: actor.names,
           lastNames: actor.lastNames,

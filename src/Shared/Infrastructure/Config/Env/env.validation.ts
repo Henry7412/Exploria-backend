@@ -123,6 +123,12 @@ export class EnvironmentVariables {
   @Min(1)
   PASSWORD_RESET_TTL_MINUTES?: number;
 
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  WELCOME_CREDITS?: number;
+
   // SMTP
   @IsOptional()
   @IsString()

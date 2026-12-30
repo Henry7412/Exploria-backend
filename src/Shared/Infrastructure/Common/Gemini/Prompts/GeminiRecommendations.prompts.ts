@@ -1,8 +1,14 @@
 import { Injectable } from '@nestjs/common';
 import { I18nService } from 'nestjs-i18n';
 
-import { UserProfile } from '@/Shared/Infrastructure/Common/Gemini/Type/UserProfile';
+import {
+  PERSPECTIVE_LABELS_ES,
+  VOICE_TONE_LABELS_ES,
+} from '@/modules/chatbot/domain/chatPromptPolicy';
 import { ChatActionsEnum } from '@/Shared/Infrastructure/Common/Enum/ChatActions.enum';
+import { ProfessionalViewEnum } from '@/Shared/Infrastructure/Common/Enum/ProfessionalView.enum';
+import { VoiceToneEnum } from '@/Shared/Infrastructure/Common/Enum/VoiceTone.enum';
+import { UserProfile } from '@/Shared/Infrastructure/Common/Gemini/Type/UserProfile';
 
 @Injectable()
 export class GeminiRecommendationsPrompts {
@@ -14,18 +20,27 @@ export class GeminiRecommendationsPrompts {
     promptConfig: any,
     alternativePrompts: any[] = [],
     logged: boolean = false,
+    conversationHistory: string[] = [],
   ) {
     const langTranslated = i18n.translate(`enum.languages.${preferredLang}`, {
       lang: 'es',
     });
 
-    const perspectiveKey = preferences.perspectives?.[0];
+    const perspectiveList = (preferences.perspectives ?? [])
+      .map(
+        (key) =>
+          PERSPECTIVE_LABELS_ES[key as ProfessionalViewEnum] ??
+          i18n.translate(`enum.professionalView.${key}`, { lang: 'es' }),
+      )
+      .filter(Boolean);
 
-    const perspective = perspectiveKey
-      ? i18n.translate(`enum.professionalView.${perspectiveKey}`, {
-          lang: 'es',
-        })
+    const perspective = perspectiveList.length
+      ? perspectiveList.join(', ')
       : 'Guía local';
+
+    const voiceToneList = (preferences.voiceTones ?? [])
+      .map((key) => VOICE_TONE_LABELS_ES[key as VoiceToneEnum] ?? String(key))
+      .filter(Boolean);
 
     const translatedInterests =
       preferences?.interest?.map((key) =>
@@ -47,17 +62,36 @@ export class GeminiRecommendationsPrompts {
         ? `- Comida favorita: ${preferences.favoriteFoods}`
         : '',
       preferences?.medicalConsiderations
-        ? `- Consideraciones médicas: ${preferences.medicalConsiderations}`
+        ? `- Consideraciones médicas (RESPÉTALAS SIEMPRE): ${preferences.medicalConsiderations}`
         : '',
+      preferences?.funFact ? `- Dato curioso: ${preferences.funFact}` : '',
       preferences?.aboutMe ? `- Sobre mí: ${preferences.aboutMe}` : '',
+      voiceToneList.length
+        ? `- Tono de voz preferido: ${voiceToneList.join(', ')}`
+        : '',
+      perspectiveList.length
+        ? `- Perspectiva / enfoque deseado: ${perspectiveList.join(', ')}`
+        : '',
       langTranslated ? `- Idioma preferido: ${langTranslated}` : '',
     ].filter(Boolean);
+
+    const hasHistory = conversationHistory.length > 0;
 
     const mainGuidelinesArr = [
       'Responde SIEMPRE en el idioma preferido del usuario.',
       'Personaliza tus recomendaciones según el perfil.',
       'No incluyas información sensible ni datos personales.',
-      'Utiliza un tono informativo, profesional y amigable.',
+      voiceToneList.length
+        ? `Adopta explícitamente un tono de voz ${voiceToneList.join(' y ')} y enfoque de ${perspective}.`
+        : 'Utiliza un tono informativo, profesional y amigable.',
+      ...(hasHistory
+        ? [
+            'REGLA CRÍTICA DE CONTINUIDAD: La conversación YA está iniciada. NO saludes de nuevo (prohibido iniciar con "Hola", "Hola de nuevo", "Buenos días", "Bienvenido", "Qué gusto saludarte", etc.) ni te presentes otra vez.',
+            'Sigue el hilo del contexto reciente (distrito, zona, interés o tema que venían tratando) y NO repitas lugares ni platos que ya aparezcan en el historial.',
+          ]
+        : [
+            'No uses saludos largos ni robóticos; ve directo a introducir las recomendaciones de forma natural.',
+          ]),
     ];
 
     const contentType =
@@ -98,7 +132,9 @@ export class GeminiRecommendationsPrompts {
         .join('\n');
     }
 
-    const instructionsMessage = `El campo "value" debe ser una frase introductoria personalizada, diferente en cada consulta, usando el nombre del usuario si está disponible. No uses siempre el mismo texto, personaliza según el contexto y no debe terminar con dos puntos (:). Además el campo "actions" que traiga máximo 3 resultados relacionados a la conversación.`;
+    const instructionsMessage = hasHistory
+      ? `El campo "value" debe ser una frase breve de transición que continúe naturalmente la conversación actual (SIN volver a saludar ni presentarte), conectando con lo que el usuario venía hablando y sin terminar con dos puntos (:). Además el campo "actions" que traiga máximo 3 resultados relacionados a la conversación.`
+      : `El campo "value" debe ser una frase introductoria personalizada, diferente en cada consulta, usando el nombre del usuario si está disponible. No uses siempre el mismo texto, personaliza según el contexto y no debe terminar con dos puntos (:). Además el campo "actions" que traiga máximo 3 resultados relacionados a la conversación.`;
 
     const exampleJson = `{
   "name": "Consultas sobre Lima",
@@ -130,6 +166,9 @@ export class GeminiRecommendationsPrompts {
       `### Perfil del Usuario:`,
       userProfileArr.join('\n'),
       ``,
+      hasHistory
+        ? `### Contexto de la conversación actual (hilo reciente):\n${conversationHistory.join('\n')}\n`
+        : '',
       `### Directrices Principales:`,
       mainGuidelinesArr.join('\n'),
       ``,

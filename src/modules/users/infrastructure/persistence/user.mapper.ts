@@ -9,6 +9,7 @@ export type UserLean = UserDocument & { _id: Types.ObjectId };
 export const toUserEntity = (doc: UserLean): UserEntity =>
   UserEntity.restore({
     id: doc._id.toString(),
+    username: doc.username ?? null,
     names: doc.names,
     lastNames: doc.lastNames,
     zipCode: doc.zipCode ?? '+51',

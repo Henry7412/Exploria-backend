@@ -6,6 +6,7 @@ import { NotificationsModule } from '@/modules/notifications/notifications.modul
 import { PlansModule } from '@/modules/plans/plans.module';
 import { CancelPlanSubscriptionUseCase } from '@/modules/subscriptions/application/useCases/cancelPlanSubscription.useCase';
 import { ExpireSubscriptionsUseCase } from '@/modules/subscriptions/application/useCases/expireSubscriptions.useCase';
+import { GetUserCapabilitiesUseCase } from '@/modules/subscriptions/application/useCases/getUserCapabilities.useCase';
 import { ListUserPlansUseCase } from '@/modules/subscriptions/application/useCases/listUserPlans.useCase';
 import { MarkPlanPaidUseCase } from '@/modules/subscriptions/application/useCases/markPlanPaid.useCase';
 import { NotifyExpiringSubscriptionsUseCase } from '@/modules/subscriptions/application/useCases/notifyExpiringSubscriptions.useCase';
@@ -36,6 +37,7 @@ import { UsersModule } from '@/modules/users/users.module';
   ],
   providers: [
     RequestPlanSubscriptionUseCase,
+    GetUserCapabilitiesUseCase,
     ListUserPlansUseCase,
     MarkPlanPaidUseCase,
     CancelPlanSubscriptionUseCase,
@@ -51,6 +53,6 @@ import { UsersModule } from '@/modules/users/users.module';
       useClass: SubscriptionCreditsAdapter,
     },
   ],
-  exports: [SUBSCRIPTIONS_REPOSITORY],
+  exports: [SUBSCRIPTIONS_REPOSITORY, GetUserCapabilitiesUseCase],
 })
 export class SubscriptionsModule {}

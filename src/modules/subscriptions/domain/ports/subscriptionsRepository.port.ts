@@ -17,6 +17,7 @@ export interface UserPlanRowView {
   };
   plan: string | null;
   subscription: {
+    subscriptionId: string;
     status: SubscriptionStatusEnum;
     startDate: Date;
     endDate: Date | null;
@@ -34,6 +35,7 @@ export interface PagedUserPlans {
 export interface SubscriptionsRepositoryPort {
   findById(id: string): Promise<SubscriptionEntity | null>;
   findActiveByUser(userId: string): Promise<SubscriptionEntity | null>;
+  findActivePaidByUser?(userId: string): Promise<SubscriptionEntity | null>;
   findExpired(now: Date): Promise<SubscriptionEntity[]>;
   findExpiringInDays(daysAhead: number): Promise<SubscriptionEntity[]>;
   generateOrderCode(): Promise<string>;

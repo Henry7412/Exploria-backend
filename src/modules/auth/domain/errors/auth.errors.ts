@@ -6,6 +6,18 @@ export class UserAlreadyExistsError extends DomainError {
   }
 }
 
+export class UsernameAlreadyExistsError extends DomainError {
+  constructor() {
+    super('VALIDATION', 'validation.username_unique');
+  }
+}
+
+export class EmailAlreadyExistsError extends DomainError {
+  constructor() {
+    super('VALIDATION', 'validation.email_unique');
+  }
+}
+
 export class AuthUserNotFoundError extends DomainError {
   constructor() {
     super('NOT_FOUND', 'validation.user_not_found');

@@ -33,7 +33,8 @@ export class GeminiCompletionAdapter implements AiCompletionProviderPort {
   async completeChat(params: {
     history: ChatMessageRecord[];
     currentText: string;
-    inlineImage: InlineImageData | null;
+    inlineImage?: InlineImageData | null;
+    inlineImages?: InlineImageData[];
     systemPrompt: string;
     expectJson: boolean;
   }): Promise<AiChatCompletionResult> {
@@ -55,11 +56,17 @@ export class GeminiCompletionAdapter implements AiCompletionProviderPort {
     if (params.currentText) {
       currentUserParts.push({ text: params.currentText });
     }
-    if (params.inlineImage) {
+    const imagesToAttach =
+      params.inlineImages && params.inlineImages.length > 0
+        ? params.inlineImages
+        : params.inlineImage
+          ? [params.inlineImage]
+          : [];
+    for (const img of imagesToAttach) {
       currentUserParts.push({
         inlineData: {
-          mimeType: params.inlineImage.mimeType,
-          data: params.inlineImage.base64Data,
+          mimeType: img.mimeType,
+          data: img.base64Data,
         },
       });
     }
@@ -98,6 +105,7 @@ export class GeminiCompletionAdapter implements AiCompletionProviderPort {
     promptRequested: PromptRecord;
     alternativePrompts: PromptRecord[];
     isAuthenticated: boolean;
+    conversationHistory?: string[];
   }): Promise<AiRecommendationResult | null> {
     const res = await this.gemini.recommendTravelHighlights(
       params.contextText,
@@ -106,6 +114,7 @@ export class GeminiCompletionAdapter implements AiCompletionProviderPort {
       params.promptRequested,
       params.alternativePrompts,
       params.isAuthenticated,
+      params.conversationHistory ?? [],
     );
 
     return (res as AiRecommendationResult) ?? null;

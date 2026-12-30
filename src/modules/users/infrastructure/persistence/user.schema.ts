@@ -10,6 +10,13 @@ export type User = HydratedDocument<UserDocument>;
 
 @Schema({ collection: 'users' })
 export class UserDocument {
+  @Prop({
+    type: String,
+    required: false,
+    default: null,
+  })
+  username: string | null;
+
   @Prop({ type: String, required: true, default: null })
   names: string;
 
@@ -126,3 +133,11 @@ export class UserDocument {
 }
 
 export const UserSchema = SchemaFactory.createForClass(UserDocument);
+
+UserSchema.index(
+  { username: 1 },
+  {
+    unique: true,
+    partialFilterExpression: { username: { $type: 'string' } },
+  },
+);

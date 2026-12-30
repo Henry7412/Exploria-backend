@@ -42,6 +42,27 @@ export class MongoSubscriptionsRepository implements SubscriptionsRepositoryPort
         userId: new Types.ObjectId(userId),
         status: SubscriptionStatusEnum.ACTIVE,
       })
+      .sort({ createdAt: -1 })
+      .lean<SubscriptionLean>()
+      .exec();
+
+    return doc ? toSubscriptionEntity(doc) : null;
+  }
+
+  async findActivePaidByUser(
+    userId: string,
+  ): Promise<SubscriptionEntity | null> {
+    if (!Types.ObjectId.isValid(userId)) return null;
+
+    const now = new Date();
+    const doc = await this.model
+      .findOne({
+        userId: new Types.ObjectId(userId),
+        status: SubscriptionStatusEnum.ACTIVE,
+        payment: PaymentStatusEnum.PAID,
+        $or: [{ endDate: null }, { endDate: { $gt: now } }],
+      })
+      .sort({ updatedAt: -1, createdAt: -1 })
       .lean<SubscriptionLean>()
       .exec();
 
@@ -192,6 +213,7 @@ export class MongoSubscriptionsRepository implements SubscriptionsRepositoryPort
               },
               plan: '$plan.name',
               subscription: {
+                subscriptionId: '$_id',
                 status: '$status',
                 startDate: '$startDate',
                 endDate: '$endDate',

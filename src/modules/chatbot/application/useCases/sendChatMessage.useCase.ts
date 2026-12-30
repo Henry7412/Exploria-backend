@@ -1,13 +1,16 @@
-import { Inject, Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 
 import {
   buildChatSystemPrompt,
+  buildPreferencesPromptSection,
+  hasUserPreferences,
   resolveChatModelEnum,
 } from '@/modules/chatbot/domain/chatPromptPolicy';
 import {
   ChatActor,
   ChatChannel,
   UploadedChatImage,
+  UserProfileSnapshot,
 } from '@/modules/chatbot/domain/chatTypes';
 import {
   ChatForbiddenError,
@@ -42,6 +45,7 @@ import {
   CreditsRepositoryPort,
 } from '@/modules/credits/domain/ports/creditsRepository.port';
 import { RagQueryUseCase } from '@/modules/rag/application/useCases/ragQuery.useCase';
+import { GetUserCapabilitiesUseCase } from '@/modules/subscriptions/application/useCases/getUserCapabilities.useCase';
 import { ChatModelsEnum } from '@/Shared/Infrastructure/Common/Enum/ChatModels.enum';
 import { SystemMessageEnum } from '@/Shared/Infrastructure/Common/Enum/SystemMessage.enum';
 
@@ -57,10 +61,26 @@ export interface SendChatMessageInput {
   deviceId: string;
   value?: string;
   file?: SendChatMessageFile | null;
+  files?: SendChatMessageFile[];
 }
+
+export interface SendChatMessageResult {
+  _id: string | null;
+  role: string;
+  value: unknown;
+  actions: unknown[];
+  createdAt?: Date;
+  creditsCharged?: number;
+  remainingCredits?: number;
+}
+
+const MAX_CHAT_IMAGES = 5;
 
 const DEFAULT_IMAGE_ONLY_PROMPT =
   'Identifica este lugar, plato o elemento turístico en Lima y ofrece información útil y recomendaciones relacionadas.';
+
+const DEFAULT_MULTI_IMAGE_PROMPT =
+  'Analiza estas imágenes (lugares, platos o elementos turísticos en Lima), compáralas o relaciónalas y ofrece información útil y recomendaciones.';
 
 @Injectable()
 export class SendChatMessageUseCase {
@@ -80,14 +100,39 @@ export class SendChatMessageUseCase {
     @Inject(CHAT_CONFIG)
     private readonly chatConfig: ChatConfigPort,
     private readonly ragQuery: RagQueryUseCase,
+    @Optional()
+    private readonly capabilities?: GetUserCapabilitiesUseCase,
   ) {}
 
-  async execute(actor: ChatActor | null, input: SendChatMessageInput) {
+  async execute(
+    actor: ChatActor | null,
+    input: SendChatMessageInput,
+  ): Promise<SendChatMessageResult> {
     const text = (input.value ?? '').trim();
-    const file = input.file ?? null;
+    const files: SendChatMessageFile[] =
+      input.files && input.files.length > 0
+        ? input.files
+        : input.file
+          ? [input.file]
+          : [];
 
-    if (!text && !file) {
+    if (!text && files.length === 0) {
       throw new ChatValidationError('Debe enviar un mensaje o una imagen.');
+    }
+
+    if (files.length > MAX_CHAT_IMAGES) {
+      throw new ChatValidationError(
+        `Puedes adjuntar hasta ${MAX_CHAT_IMAGES} imágenes por mensaje.`,
+      );
+    }
+
+    if (files.length > 0 && actor?.id && this.capabilities) {
+      const caps = await this.capabilities.execute(actor.id);
+      if (!caps.canUseImages) {
+        throw new ChatValidationError(
+          'El análisis de imágenes está disponible en el Plan Mensual. Mejora tu plan para enviar fotos.',
+        );
+      }
     }
 
     const requestAt = new Date();
@@ -95,11 +140,11 @@ export class SendChatMessageUseCase {
     const deviceId = input.deviceId ?? '';
     const isWhatsApp = deviceId.startsWith('wa_');
     const channel: ChatChannel = isWhatsApp ? 'whatsapp' : 'web';
-    const hasImage = Boolean(file);
+    const imageCount = files.length;
+    const hasImage = imageCount > 0;
     const creditCost = hasImage
-      ? text
-        ? CREDIT_COSTS.IMAGE_WITH_TEXT
-        : CREDIT_COSTS.IMAGE_ONLY
+      ? imageCount * CREDIT_COSTS.IMAGE_ONLY +
+        (text ? CREDIT_COSTS.CHAT_SIMPLE : 0)
       : CREDIT_COSTS.CHAT_SIMPLE;
 
     let resolved = false;
@@ -167,54 +212,70 @@ export class SendChatMessageUseCase {
         }
       }
 
-      let uploadedImage: UploadedChatImage | null = null;
-      let inlineImage: InlineImageData | null = null;
+      const savedImages: Array<{
+        url: string | null;
+        key: string | null;
+        mimeType: string;
+        size: number;
+      }> = [];
+      const inlineImages: InlineImageData[] = [];
 
-      if (file) {
+      if (files.length > 0) {
         if (!actor?.id) throw new ChatUnauthenticatedError();
 
-        try {
-          uploadedImage = await this.imageStorage.uploadChatImage(
-            actor.id,
-            chat.id,
-            {
-              originalname: file.originalname,
-              mimetype: file.mimetype,
-              size: file.size,
-              buffer: Buffer.from(file.bufferBase64, 'base64'),
-            },
-          );
-        } catch (uploadError) {
-          const msg =
-            uploadError instanceof Error
-              ? uploadError.message
-              : String(uploadError);
-          this.logger.warn(
-            `No se pudo subir la imagen a S3; se continuará analizando la imagen en memoria: ${msg}`,
-          );
-          uploadedImage = null;
-        }
+        const uploadedResults = await Promise.all(
+          files.map(async (f) => {
+            let uploaded: UploadedChatImage | null = null;
+            try {
+              uploaded = await this.imageStorage.uploadChatImage(
+                actor.id,
+                chat.id,
+                {
+                  originalname: f.originalname,
+                  mimetype: f.mimetype,
+                  size: f.size,
+                  buffer: Buffer.from(f.bufferBase64, 'base64'),
+                },
+              );
+            } catch (uploadError) {
+              const msg =
+                uploadError instanceof Error
+                  ? uploadError.message
+                  : String(uploadError);
+              this.logger.warn(
+                `No se pudo subir una imagen a S3; se continuará analizándola en memoria: ${msg}`,
+              );
+              uploaded = null;
+            }
+            return { file: f, uploaded };
+          }),
+        );
 
-        inlineImage = {
-          mimeType: file.mimetype,
-          base64Data: file.bufferBase64,
-        };
+        for (const { file: f, uploaded } of uploadedResults) {
+          savedImages.push({
+            url: uploaded?.fullUrl ?? null,
+            key: uploaded?.key ?? null,
+            mimeType: uploaded?.mimeType ?? f.mimetype,
+            size: uploaded?.size ?? f.size,
+          });
+          inlineImages.push({
+            mimeType: f.mimetype,
+            base64Data: f.bufferBase64,
+          });
+        }
       }
 
       await this.chats.saveMessage({
         chatId: chat.id,
         role: 'user',
-        value: file
-          ? {
-              text,
-              image: {
-                url: uploadedImage?.fullUrl ?? null,
-                key: uploadedImage?.key ?? null,
-                mimeType: uploadedImage?.mimeType ?? file.mimetype,
-                size: uploadedImage?.size ?? file.size,
-              },
-            }
-          : text,
+        value:
+          savedImages.length > 0
+            ? {
+                text,
+                image: savedImages[0],
+                images: savedImages,
+              }
+            : text,
         toxicity: toxicity ?? 0,
         createdBy,
         deviceId,
@@ -241,16 +302,54 @@ export class SendChatMessageUseCase {
         ? prompts.map((row) => `- ${row.name}`).join('\n')
         : '';
 
+      let effectiveProfile: Partial<UserProfileSnapshot> = {
+        name: actor?.names && actor.names !== 'Anonymous' ? actor.names : '',
+        jobTitle: chat.jobTitle,
+        favoriteFoods: chat.favoriteFoods,
+        medicalConsiderations: chat.medicalConsiderations,
+        funFact: chat.funFact,
+        perspectives: chat.perspectives,
+        voiceTones: chat.voiceTones,
+      };
+
+      const chatHasOwnPrefs = Boolean(
+        (chat.jobTitle ?? '').trim() ||
+        (chat.favoriteFoods ?? '').trim() ||
+        (chat.medicalConsiderations ?? '').trim() ||
+        (chat.funFact ?? '').trim() ||
+        (chat.perspectives?.length ?? 0) > 0 ||
+        (chat.voiceTones?.length ?? 0) > 0,
+      );
+
+      if (actor?.id && (chat.user || !chatHasOwnPrefs)) {
+        const userProfile = await this.chats.findUserProfileById(actor.id);
+        if (hasUserPreferences(userProfile) && userProfile) {
+          effectiveProfile = userProfile;
+        }
+      }
+
+      const preferencesSection =
+        buildPreferencesPromptSection(effectiveProfile);
+
       const systemPrompt = buildChatSystemPrompt({
         isWhatsApp,
         alternativesSection,
         ragContext,
+        hasHistory: historyWithoutLastUser.length > 0,
+        preferencesSection,
       });
+
+      const defaultImagePrompt =
+        inlineImages.length > 1
+          ? DEFAULT_MULTI_IMAGE_PROMPT
+          : DEFAULT_IMAGE_ONLY_PROMPT;
 
       const completion = await this.ai.completeChat({
         history: historyWithoutLastUser,
-        currentText: text || (inlineImage ? DEFAULT_IMAGE_ONLY_PROMPT : ''),
-        inlineImage,
+        currentText:
+          text || (inlineImages.length > 0 ? defaultImagePrompt : ''),
+        inlineImage: inlineImages[0] ?? null,
+        inlineImages,
         systemPrompt,
         expectJson: !isWhatsApp,
       });
@@ -268,6 +367,8 @@ export class SendChatMessageUseCase {
       );
 
       // Solo se descuenta el crédito si la IA respondió sin error.
+      let creditsCharged = 0;
+      let remainingCredits: number | undefined;
       if (actor?.id && resolved) {
         await this.credits.consumeCreditDynamic(
           {
@@ -278,6 +379,11 @@ export class SendChatMessageUseCase {
           },
           creditCost,
         );
+        creditsCharged = creditCost;
+        if (typeof this.credits.getUserBalance === 'function') {
+          const balance = await this.credits.getUserBalance(actor.id);
+          remainingCredits = balance.availableCredits;
+        }
       }
 
       let content = completion.content;
@@ -357,6 +463,8 @@ export class SendChatMessageUseCase {
         value,
         actions,
         createdAt: modelMessage.createdAt,
+        ...(creditsCharged > 0 && { creditsCharged }),
+        ...(remainingCredits !== undefined && { remainingCredits }),
       };
     } catch (error) {
       resolved = false;

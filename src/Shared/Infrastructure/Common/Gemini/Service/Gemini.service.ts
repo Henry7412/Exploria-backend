@@ -52,6 +52,7 @@ export class GeminiService {
     promptConfig: any,
     alternativesConfig: any[] = [],
     logged: boolean = false,
+    conversationHistory: string[] = [],
   ) {
     const { system, user } =
       this.geminiRecommendationsPrompts.generateRecommendationPrompt(
@@ -62,6 +63,7 @@ export class GeminiService {
         promptConfig,
         alternativesConfig,
         logged,
+        conversationHistory,
       );
 
     return await this.geminiUtils.geminiClassicPrompt(system, user);

@@ -14,6 +14,7 @@ import { AppConfigService } from '@/Shared/Infrastructure/Config/Env/AppConfig.s
 
 export interface CachedAuthUser {
   _id: string;
+  username: string | null;
   names: string;
   lastNames: string;
   email: string | null;
@@ -33,16 +34,19 @@ export class ResolveAuthUserUseCase {
     private readonly config: AppConfigService,
   ) {}
 
-  async execute(emailOrPhone: string): Promise<CachedAuthUser> {
-    const user = await this.users.findByEmailOrPhone(emailOrPhone);
-    if (!user) throw new UnauthorizedAuthError();
+  async execute(userId: string): Promise<CachedAuthUser> {
+    if (!userId) throw new UnauthorizedAuthError();
 
-    const cached = await this.cache.get<CachedAuthUser>(user.id);
+    const cached = await this.cache.get<CachedAuthUser>(userId);
     if (cached) return cached;
+
+    const user = await this.users.findActiveById(userId);
+    if (!user) throw new UnauthorizedAuthError();
 
     const publicBase = this.config.awsS3.publicUrl;
     const payload: CachedAuthUser = {
       _id: user.id,
+      username: user.username,
       names: user.names,
       lastNames: user.lastNames,
       email: user.email,

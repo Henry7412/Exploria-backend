@@ -17,3 +17,15 @@ export class CreditPackageNotFoundError extends DomainError {
     super('VALIDATION', 'validation.package_not_found');
   }
 }
+
+export class CreditGrantValidationError extends DomainError {
+  constructor(message: string) {
+    super('VALIDATION', message);
+  }
+}
+
+export class CreditTargetUserNotFoundError extends DomainError {
+  constructor() {
+    super('NOT_FOUND', 'Usuario no encontrado.');
+  }
+}

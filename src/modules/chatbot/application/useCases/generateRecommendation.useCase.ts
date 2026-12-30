@@ -1,6 +1,7 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 
 import {
+  formatConversationHistory,
   hasUserPreferences,
   resolveChatModelEnum,
 } from '@/modules/chatbot/domain/chatPromptPolicy';
@@ -41,6 +42,17 @@ export interface GenerateRecommendationInput {
   deviceId: string;
 }
 
+export interface GenerateRecommendationResult {
+  _id?: string | null;
+  role?: string;
+  value: unknown;
+  actions?: string[];
+  recommendations?: Array<Record<string, unknown>>;
+  createdAt: Date;
+  creditsCharged?: number;
+  remainingCredits?: number;
+}
+
 const emptyProfile = (): UserProfileSnapshot => ({
   name: '',
   jobTitle: '',
@@ -72,7 +84,10 @@ export class GenerateRecommendationUseCase {
     private readonly chatConfig: ChatConfigPort,
   ) {}
 
-  async execute(actor: ChatActor | null, input: GenerateRecommendationInput) {
+  async execute(
+    actor: ChatActor | null,
+    input: GenerateRecommendationInput,
+  ): Promise<GenerateRecommendationResult> {
     let chat: ChatRecord | null = null;
 
     if (input.chatId) {
@@ -121,6 +136,14 @@ export class GenerateRecommendationUseCase {
     const preferences = await this.resolveProfile(actor, chat);
     const preferredLang = preferences.languages[0] ?? 'ES';
 
+    const recentMessages = input.chatId
+      ? await this.chats.getRecentMessages(
+          input.chatId,
+          this.chatConfig.historyLimit,
+        )
+      : [];
+    const conversationHistory = formatConversationHistory(recentMessages);
+
     try {
       const contextText =
         promptRequested.promptIntro ||
@@ -134,6 +157,7 @@ export class GenerateRecommendationUseCase {
         promptRequested,
         alternativePrompts,
         isAuthenticated: Boolean(actor?.id),
+        conversationHistory,
       });
 
       if (aiResponse?.name && input.chatId) {
@@ -173,6 +197,8 @@ export class GenerateRecommendationUseCase {
       }));
 
       // Solo se descuenta el crédito cuando se generaron recomendaciones válidas.
+      let creditsCharged = 0;
+      let remainingCredits: number | undefined;
       if (shouldChargeUser && actor) {
         await this.credits.consumeCreditDynamic(
           {
@@ -183,6 +209,40 @@ export class GenerateRecommendationUseCase {
           },
           CREDIT_COSTS.PERSONALIZED_RECOMMENDATIONS,
         );
+        creditsCharged = CREDIT_COSTS.PERSONALIZED_RECOMMENDATIONS;
+        if (typeof this.credits.getUserBalance === 'function') {
+          const balance = await this.credits.getUserBalance(actor.id);
+          remainingCredits = balance.availableCredits;
+        }
+      }
+
+      if (input.chatId) {
+        const actionText = (
+          promptRequested.shortIntro ||
+          promptRequested.promptIntro ||
+          String(input.action)
+        ).trim();
+        const lastMsg = recentMessages[recentMessages.length - 1];
+        const lastIsSameUserAction =
+          lastMsg?.role === 'user' && lastMsg.value === actionText;
+
+        if (!lastIsSameUserAction) {
+          await this.chats.saveMessage({
+            chatId: input.chatId,
+            role: 'user',
+            value: actionText,
+            createdBy: actor?.id
+              ? {
+                  id: actor.id,
+                  names: actor.names,
+                  lastNames: actor.lastNames,
+                  picture: actor.picturePath ?? null,
+                }
+              : { id: null, names: 'Anonymous', lastNames: '', picture: null },
+            deviceId: input.deviceId,
+            createdAt: new Date(),
+          });
+        }
       }
 
       const savedMessage = await this.chats.saveMessage({
@@ -204,6 +264,8 @@ export class GenerateRecommendationUseCase {
         actions,
         recommendations,
         createdAt: savedMessage.createdAt,
+        ...(creditsCharged > 0 && { creditsCharged }),
+        ...(remainingCredits !== undefined && { remainingCredits }),
       };
     } catch (error) {
       const msg = error instanceof Error ? error.message : String(error);

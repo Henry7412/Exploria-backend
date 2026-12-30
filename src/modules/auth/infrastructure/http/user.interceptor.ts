@@ -32,9 +32,7 @@ export class UserInterceptor implements NestInterceptor {
 
     try {
       const payload = this.tokens.verify(token);
-      request.user = await this.resolveAuthUser.execute(
-        payload.emailOrPhone ?? '',
-      );
+      request.user = await this.resolveAuthUser.execute(payload.sub ?? '');
     } catch {
       throw new UnauthorizedException(
         'Tu sesión ha expirado. Por favor, inicia sesión nuevamente.',

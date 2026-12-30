@@ -5,15 +5,16 @@ import {
   Injectable,
   NestInterceptor,
 } from '@nestjs/common';
-import { InjectModel } from '@nestjs/mongoose';
-import { Model, Types } from 'mongoose';
 import { Observable, of } from 'rxjs';
 
 import {
   CHAT_REPOSITORY,
   ChatRepositoryPort,
 } from '@/modules/chatbot/domain/ports/chatRepository.port';
-import { CreditsDocument } from '@/modules/credits/infrastructure/persistence/credits.schema';
+import {
+  CREDITS_REPOSITORY,
+  CreditsRepositoryPort,
+} from '@/modules/credits/domain/ports/creditsRepository.port';
 import {
   USERS_REPOSITORY,
   UsersRepositoryPort,
@@ -27,8 +28,8 @@ export class SubscriptionGuardInterceptor implements NestInterceptor {
     private readonly chatRepository: ChatRepositoryPort,
     @Inject(USERS_REPOSITORY)
     private readonly usersRepository: UsersRepositoryPort,
-    @InjectModel('Credits')
-    private readonly creditsModel: Model<CreditsDocument>,
+    @Inject(CREDITS_REPOSITORY)
+    private readonly creditsRepository: CreditsRepositoryPort,
   ) {}
 
   async intercept(
@@ -84,14 +85,11 @@ export class SubscriptionGuardInterceptor implements NestInterceptor {
       });
     }
 
-    const creditsAgg = await this.creditsModel.aggregate([
-      { $match: { userId: new Types.ObjectId(user.id), active: true } },
-      { $group: { _id: null, total: { $sum: '$quantity' } } },
-    ]);
+    const { availableCredits } = await this.creditsRepository.getUserBalance(
+      user.id,
+    );
 
-    const credits = creditsAgg[0]?.total ?? 0;
-
-    if (credits <= 0) {
+    if (availableCredits <= 0) {
       const message = await this.chatRepository.saveMessage({
         chatId,
         role: 'system',

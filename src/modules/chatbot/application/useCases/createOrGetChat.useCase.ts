@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 
+import { hasUserPreferences } from '@/modules/chatbot/domain/chatPromptPolicy';
 import { ChatActor, ChatPreferences } from '@/modules/chatbot/domain/chatTypes';
 import {
   CHAT_REPOSITORY,
@@ -36,9 +37,19 @@ export class CreateOrGetChatUseCase {
       voiceTones: chat.voiceTones || [],
     };
 
-    if (chat.user && actor?.id) {
+    let userMode = Boolean(chat.user);
+    const chatHasOwnPrefs = Boolean(
+      (chat.jobTitle ?? '').trim() ||
+      (chat.favoriteFoods ?? '').trim() ||
+      (chat.medicalConsiderations ?? '').trim() ||
+      (chat.funFact ?? '').trim() ||
+      (chat.perspectives?.length ?? 0) > 0 ||
+      (chat.voiceTones?.length ?? 0) > 0,
+    );
+
+    if (actor?.id && (chat.user || !chatHasOwnPrefs)) {
       const userProfile = await this.chats.findUserProfileById(actor.id);
-      if (userProfile) {
+      if (userProfile && (chat.user || hasUserPreferences(userProfile))) {
         preferences = {
           medicalConsiderations: userProfile.medicalConsiderations || '',
           favoriteFoods: userProfile.favoriteFoods || '',
@@ -47,6 +58,7 @@ export class CreateOrGetChatUseCase {
           perspectives: userProfile.perspectives || [],
           voiceTones: userProfile.voiceTones || [],
         };
+        userMode = true;
       }
     }
 
@@ -54,7 +66,7 @@ export class CreateOrGetChatUseCase {
       chat: {
         _id: chat.id,
         ...preferences,
-        user: chat.user ?? false,
+        user: userMode,
       },
       justCreated,
     };

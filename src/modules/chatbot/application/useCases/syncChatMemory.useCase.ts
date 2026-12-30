@@ -34,14 +34,18 @@ export class SyncChatMemoryUseCase {
 
     if (input.user === true && actor?.id) {
       const updated = await this.users.updateChatPreferences(actor.id, {
+        jobTitle: input.jobTitle,
+        favoriteFoods: input.favoriteFoods,
+        medicalConsiderations: input.medicalConsiderations,
+        funFact: input.funFact,
         perspectives: input.perspectives,
         voiceTones: input.voiceTones,
       });
       if (!updated) throw new ChatUserNotFoundError();
 
-      await this.chats.updateChatMemory(chatId, { user: true });
+      await this.chats.updateChatMemory(chatId, { ...input, user: true });
     } else {
-      await this.chats.updateChatMemory(chatId, input);
+      await this.chats.updateChatMemory(chatId, { ...input, user: false });
     }
 
     const message = await this.chats.saveMessage({

@@ -8,10 +8,11 @@ import { SignInUseCase } from '@/modules/auth/application/useCases/signIn.useCas
 import { SignOutUseCase } from '@/modules/auth/application/useCases/signOut.useCase';
 import {
   AuthUserNotFoundError,
+  EmailAlreadyExistsError,
   InvalidCredentialsError,
   InvalidRefreshTokenError,
   InvalidResetTokenError,
-  UserAlreadyExistsError,
+  UsernameAlreadyExistsError,
 } from '@/modules/auth/domain/errors/auth.errors';
 import { AuthCachePort } from '@/modules/auth/domain/ports/authCache.port';
 import { MailSenderPort } from '@/modules/auth/domain/ports/mailSender.port';
@@ -21,6 +22,7 @@ import {
   RefreshTokenPayload,
   TokenServicePort,
 } from '@/modules/auth/domain/ports/tokenService.port';
+import { CreditsRepositoryPort } from '@/modules/credits/domain/ports/creditsRepository.port';
 import {
   CreateUserInput,
   UserEntity,
@@ -35,19 +37,39 @@ class InMemoryUsersRepo implements UsersRepositoryPort {
   findActiveById(id: string): Promise<UserEntity | null> {
     return Promise.resolve(this.users.get(id) ?? null);
   }
-  findByEmailOrPhone(emailOrPhone: string): Promise<UserEntity | null> {
+  findByIdentifier(identifier: string): Promise<UserEntity | null> {
+    const normalized = identifier.trim().toLowerCase();
     const found = [...this.users.values()].find(
-      (u) => u.email === emailOrPhone || u.phoneNumber === emailOrPhone,
+      (u) =>
+        u.username === normalized ||
+        u.email === normalized ||
+        u.phoneNumber === normalized,
     );
     return Promise.resolve(found ?? null);
   }
+  findByEmailOrPhone(emailOrPhone: string): Promise<UserEntity | null> {
+    return this.findByIdentifier(emailOrPhone);
+  }
+  existsByUsername(username: string): Promise<boolean> {
+    const normalized = username.trim().toLowerCase();
+    return Promise.resolve(
+      [...this.users.values()].some((u) => u.username === normalized),
+    );
+  }
+  existsByEmail(email: string): Promise<boolean> {
+    const normalized = email.trim().toLowerCase();
+    return Promise.resolve(
+      [...this.users.values()].some((u) => u.email === normalized),
+    );
+  }
   existsByEmailOrPhone(emailOrPhone: string): Promise<boolean> {
-    return this.findByEmailOrPhone(emailOrPhone).then(Boolean);
+    return this.findByIdentifier(emailOrPhone).then(Boolean);
   }
   create(input: CreateUserInput): Promise<UserEntity> {
     const id = `u${++this.seq}`;
     const entity = UserEntity.restore({
       id,
+      username: input.username ?? null,
       names: input.names,
       lastNames: input.lastNames,
       zipCode: '+51',
@@ -150,6 +172,7 @@ const fakeConfig = {
   auth: {
     frontendUrl: 'https://app.exploria.test',
     passwordResetTtlMinutes: 15,
+    welcomeCredits: 20,
   },
   awsS3: { publicUrl: 'https://cdn.test' },
   jwt: { refreshTtlSeconds: 604800 },
@@ -170,31 +193,68 @@ describe('auth use cases', () => {
     mail = new FakeMail();
   });
 
-  it('registra un usuario y rechaza duplicados', async () => {
-    const register = new RegisterUserUseCase(users, hasher);
+  it('registra un usuario con username y email, otorga créditos de bienvenida, inicia sesión y rechaza duplicados', async () => {
+    const createCreditSpy = jest.fn().mockResolvedValue({});
+    const fakeCredits = {
+      create: createCreditSpy,
+    } as unknown as CreditsRepositoryPort;
+    const sessions = new AuthSessionService(tokens, cache, fakeConfig);
+
+    const register = new RegisterUserUseCase(
+      users,
+      hasher,
+      fakeCredits,
+      fakeConfig,
+      sessions,
+    );
     const created = await register.execute({
       names: 'Ana',
       lastNames: 'Lopez',
-      emailOrPhone: 'ana@test.com',
+      username: 'Ana.Lopez',
+      email: 'ANA@Test.com',
       password: 'secret123',
     });
 
+    expect(created.username).toBe('ana.lopez');
     expect(created.email).toBe('ana@test.com');
+    expect(created.welcomeCredits).toBe(20);
+    expect(created.accessToken).toBe('jwt:u1');
+    expect(created.refreshToken).toMatch(/^refresh:u1:/);
+    expect(createCreditSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        userId: 'u1',
+        quantity: 20,
+        active: true,
+      }),
+    );
+
     await expect(
       register.execute({
         names: 'Ana',
         lastNames: 'Lopez',
-        emailOrPhone: 'ana@test.com',
+        username: 'ana.lopez',
+        email: 'otra@test.com',
         password: 'secret123',
       }),
-    ).rejects.toBeInstanceOf(UserAlreadyExistsError);
+    ).rejects.toBeInstanceOf(UsernameAlreadyExistsError);
+
+    await expect(
+      register.execute({
+        names: 'Ana',
+        lastNames: 'Lopez',
+        username: 'ana2',
+        email: 'ana@test.com',
+        password: 'secret123',
+      }),
+    ).rejects.toBeInstanceOf(EmailAlreadyExistsError);
   });
 
-  it('inicia sesión con credenciales válidas y rechaza contraseña incorrecta o usuario inexistente', async () => {
+  it('inicia sesión por username o por correo y rechaza credenciales inválidas', async () => {
     await new RegisterUserUseCase(users, hasher).execute({
       names: 'Ana',
       lastNames: 'Lopez',
-      emailOrPhone: 'ana@test.com',
+      username: 'analopez',
+      email: 'ana@test.com',
       password: 'secret123',
     });
 
@@ -203,43 +263,53 @@ describe('auth use cases', () => {
       hasher,
       new AuthSessionService(tokens, cache, fakeConfig),
     );
-    const res = await signIn.execute({
-      emailOrPhone: 'ana@test.com',
+
+    const byUsername = await signIn.execute({
+      identifier: 'AnaLopez',
       password: 'secret123',
     });
-    expect(res.accessToken).toBe('jwt:u1');
-    expect(res.refreshToken).toMatch(/^refresh:u1:/);
+    expect(byUsername.accessToken).toBe('jwt:u1');
+    expect(byUsername.user.username).toBe('analopez');
+    expect(byUsername.refreshToken).toMatch(/^refresh:u1:/);
+
+    const byEmail = await signIn.execute({
+      identifier: 'ana@test.com',
+      password: 'secret123',
+    });
+    expect(byEmail.accessToken).toBe('jwt:u1');
 
     await expect(
-      signIn.execute({ emailOrPhone: 'ana@test.com', password: 'wrong' }),
+      signIn.execute({ identifier: 'analopez', password: 'wrong' }),
     ).rejects.toBeInstanceOf(InvalidCredentialsError);
 
     await expect(
       signIn.execute({
-        emailOrPhone: 'nobody@test.com',
+        identifier: 'nobody',
         password: 'secret123',
       }),
     ).rejects.toBeInstanceOf(AuthUserNotFoundError);
   });
 
-  it('flujo forgot + reset password invalida el token tras usarlo', async () => {
+  it('flujo forgot + reset password funciona con correo o username e invalida el token', async () => {
     await new RegisterUserUseCase(users, hasher).execute({
       names: 'Ana',
       lastNames: 'Lopez',
-      emailOrPhone: 'ana@test.com',
+      username: 'analopez',
+      email: 'ana@test.com',
       password: 'oldPassword',
     });
 
     await new ForgotPasswordUseCase(users, cache, mail, fakeConfig).execute(
-      'ana@test.com',
+      'analopez',
     );
     expect(mail.sent).toHaveLength(1);
+    expect(mail.sent[0].email).toBe('ana@test.com');
     const token = mail.sent[0].link.split('token=')[1];
 
     const reset = new ResetPasswordUseCase(users, cache, hasher);
     await reset.execute(token, 'newPassword123');
 
-    const updated = await users.findByEmailOrPhone('ana@test.com');
+    const updated = await users.findByIdentifier('analopez');
     expect(updated?.password).toBe('hash:newPassword123');
 
     await expect(reset.execute(token, 'anotherPass')).rejects.toBeInstanceOf(
@@ -247,17 +317,19 @@ describe('auth use cases', () => {
     );
   });
 
-  it('resuelve y cachea el usuario autenticado', async () => {
-    await new RegisterUserUseCase(users, hasher).execute({
+  it('resuelve y cachea el usuario autenticado usando sub (userId)', async () => {
+    const created = await new RegisterUserUseCase(users, hasher).execute({
       names: 'Ana',
       lastNames: 'Lopez',
-      emailOrPhone: 'ana@test.com',
+      username: 'analopez',
+      email: 'ana@test.com',
       password: 'secret',
     });
 
     const resolve = new ResolveAuthUserUseCase(users, cache, fakeConfig);
-    const first = await resolve.execute('ana@test.com');
+    const first = await resolve.execute(created._id);
     expect(first._id).toBe('u1');
+    expect(first.username).toBe('analopez');
     expect(cache.data.has('u1')).toBe(true);
   });
 
@@ -265,13 +337,14 @@ describe('auth use cases', () => {
     await new RegisterUserUseCase(users, hasher).execute({
       names: 'Ana',
       lastNames: 'Lopez',
-      emailOrPhone: 'ana@test.com',
+      username: 'analopez',
+      email: 'ana@test.com',
       password: 'secret123',
     });
 
     const sessions = new AuthSessionService(tokens, cache, fakeConfig);
     const login = await new SignInUseCase(users, hasher, sessions).execute({
-      emailOrPhone: 'ana@test.com',
+      identifier: 'analopez',
       password: 'secret123',
     });
 
@@ -280,7 +353,6 @@ describe('auth use cases', () => {
     expect(rotated.accessToken).toBe('jwt:u1');
     expect(rotated.refreshToken).not.toBe(login.refreshToken);
 
-    // El refresh token anterior ya fue rotado: no puede reutilizarse.
     await expect(refresh.execute(login.refreshToken)).rejects.toBeInstanceOf(
       InvalidRefreshTokenError,
     );
@@ -291,13 +363,11 @@ describe('auth use cases', () => {
       InvalidRefreshTokenError,
     );
 
-    // Logout revoca el refresh token vigente.
     await new SignOutUseCase(tokens, sessions).execute(rotated.refreshToken);
     await expect(refresh.execute(rotated.refreshToken)).rejects.toBeInstanceOf(
       InvalidRefreshTokenError,
     );
 
-    // Logout es idempotente.
     await expect(
       new SignOutUseCase(tokens, sessions).execute('token-invalido'),
     ).resolves.toEqual({ ok: true });

@@ -9,4 +9,6 @@ export interface SubscriptionCreditsGranterPort {
     credits: number;
     createdAt: Date;
   }): Promise<void>;
+  activateForSubscription?(subscriptionId: string): Promise<void>;
+  cancelForSubscription?(subscriptionId: string): Promise<void>;
 }

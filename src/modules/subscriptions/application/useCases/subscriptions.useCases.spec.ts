@@ -6,6 +6,7 @@ import { PlanNotAvailableError } from '@/modules/plans/domain/errors/planNotAvai
 import { PlansRepositoryPort } from '@/modules/plans/domain/ports/plansRepository.port';
 import { CancelPlanSubscriptionUseCase } from '@/modules/subscriptions/application/useCases/cancelPlanSubscription.useCase';
 import { ExpireSubscriptionsUseCase } from '@/modules/subscriptions/application/useCases/expireSubscriptions.useCase';
+import { GetUserCapabilitiesUseCase } from '@/modules/subscriptions/application/useCases/getUserCapabilities.useCase';
 import { MarkPlanPaidUseCase } from '@/modules/subscriptions/application/useCases/markPlanPaid.useCase';
 import { RequestPlanSubscriptionUseCase } from '@/modules/subscriptions/application/useCases/requestPlanSubscription.useCase';
 import {
@@ -75,6 +76,19 @@ class InMemorySubscriptions implements SubscriptionsRepositoryPort {
     );
     return Promise.resolve(found ?? null);
   }
+  findActivePaidByUser(userId: string) {
+    const now = new Date();
+    const found = [...this.items.values()].find((s) => {
+      const p = s.toProps();
+      return (
+        s.userId === userId &&
+        p.status === SubscriptionStatusEnum.ACTIVE &&
+        p.payment === PaymentStatusEnum.PAID &&
+        (!p.endDate || p.endDate > now)
+      );
+    });
+    return Promise.resolve(found ?? null);
+  }
   findExpired() {
     return Promise.resolve(
       [...this.items.values()].filter(
@@ -141,8 +155,17 @@ class SpyUsers implements UsersRepositoryPort {
   findActiveById(): Promise<UserEntity | null> {
     return Promise.resolve(null);
   }
+  findByIdentifier(): Promise<UserEntity | null> {
+    return Promise.resolve(null);
+  }
   findByEmailOrPhone(): Promise<UserEntity | null> {
     return Promise.resolve(null);
+  }
+  existsByUsername() {
+    return Promise.resolve(false);
+  }
+  existsByEmail() {
+    return Promise.resolve(false);
   }
   existsByEmailOrPhone() {
     return Promise.resolve(false);
@@ -176,6 +199,9 @@ class SpyNotifications implements NotificationsRepositoryPort {
 class SpyCreditsGranter implements SubscriptionCreditsGranterPort {
   granted: Array<{ userId: string; subscriptionId: string; credits: number }> =
     [];
+  activated: string[] = [];
+  canceled: string[] = [];
+
   grantForSubscription(input: {
     userId: string;
     subscriptionId: string;
@@ -183,6 +209,14 @@ class SpyCreditsGranter implements SubscriptionCreditsGranterPort {
     createdAt: Date;
   }) {
     this.granted.push(input);
+    return Promise.resolve();
+  }
+  activateForSubscription(subscriptionId: string) {
+    this.activated.push(subscriptionId);
+    return Promise.resolve();
+  }
+  cancelForSubscription(subscriptionId: string) {
+    this.canceled.push(subscriptionId);
     return Promise.resolve();
   }
 }
@@ -198,21 +232,47 @@ describe('subscriptions use cases', () => {
   const weekly = makePlan('p-week', PlanSubscriptionEnum.PLAN_WEEKLY, 30);
   const monthly = makePlan('p-month', PlanSubscriptionEnum.PLAN_MONTHLY, 100);
 
-  it('solicita plan, acredita créditos y al subir de nivel pausa el anterior', async () => {
+  it('solicita plan, rechaza PLAN_FREE manual, activa créditos al aprobar y resuelve capacidades', async () => {
     const plans = new InMemoryPlans([free, weekly, monthly]);
     const subs = new InMemorySubscriptions();
     const users = new SpyUsers();
     const notifs = new SpyNotifications();
     const granter = new SpyCreditsGranter();
-    const useCase = new RequestPlanSubscriptionUseCase(
+    const createNotifs = new CreateNotificationsUseCase(notifs);
+    const requestUseCase = new RequestPlanSubscriptionUseCase(
       plans,
       subs,
       users,
       granter,
-      new CreateNotificationsUseCase(notifs),
+      createNotifs,
     );
+    const markPaidUseCase = new MarkPlanPaidUseCase(
+      subs,
+      plans,
+      users,
+      createNotifs,
+      granter,
+    );
+    const capabilitiesUseCase = new GetUserCapabilitiesUseCase(subs, plans);
 
-    const first = await useCase.execute({
+    // Sin suscripción paga → Plan Gratuito (solo texto)
+    const initialCaps = await capabilitiesUseCase.execute('u1');
+    expect(initialCaps.planName).toBe('PLAN_FREE');
+    expect(initialCaps.canUseVoice).toBe(false);
+    expect(initialCaps.canUseImages).toBe(false);
+
+    // Solicitar PLAN_FREE manualmente → rechazado
+    await expect(
+      requestUseCase.execute({
+        userId: 'u1',
+        planId: 'p-free',
+        annual: false,
+        actor,
+      }),
+    ).rejects.toBeInstanceOf(PlanNotAvailableError);
+
+    // Solicitar Plan Semanal → pendiente hasta aprobación
+    const first = await requestUseCase.execute({
       userId: 'u1',
       planId: 'p-week',
       annual: true,
@@ -222,27 +282,59 @@ describe('subscriptions use cases', () => {
     expect(subs.items.get('s1')?.toProps().amount).toBe(25);
     expect(granter.granted).toHaveLength(1);
 
-    // Mismo nivel → error
+    // Mientras no esté pagado sigue en Plan Gratuito
+    expect((await capabilitiesUseCase.execute('u1')).planName).toBe(
+      'PLAN_FREE',
+    );
+
+    // Al aprobar pago → activa suscripción y créditos, habilita voz (sin imágenes)
+    await markPaidUseCase.execute({
+      subscriptionId: 's1',
+      actorId: 'admin',
+      actor,
+    });
+    expect(granter.activated).toContain('s1');
+    const weeklyCaps = await capabilitiesUseCase.execute('u1');
+    expect(weeklyCaps.planName).toBe('PLAN_WEEKLY');
+    expect(weeklyCaps.canUseVoice).toBe(true);
+    expect(weeklyCaps.canUseImages).toBe(false);
+
+    // Mismo nivel ya activo → error
     await expect(
-      useCase.execute({ userId: 'u1', planId: 'p-week', annual: false, actor }),
+      requestUseCase.execute({
+        userId: 'u1',
+        planId: 'p-week',
+        annual: false,
+        actor,
+      }),
     ).rejects.toBeInstanceOf(PlanNotAvailableError);
 
-    // Upgrade → pausa s1 y crea s2 activa
-    await useCase.execute({
+    // Upgrade a Mensual → al aprobar pausa s1, activa s2 y habilita imágenes
+    await requestUseCase.execute({
       userId: 'u1',
       planId: 'p-month',
       annual: false,
       actor,
     });
+    await markPaidUseCase.execute({
+      subscriptionId: 's2',
+      actorId: 'admin',
+      actor,
+    });
     expect(subs.items.get('s1')?.status).toBe(SubscriptionStatusEnum.PAUSED);
     expect(subs.items.get('s2')?.status).toBe(SubscriptionStatusEnum.ACTIVE);
+    const monthlyCaps = await capabilitiesUseCase.execute('u1');
+    expect(monthlyCaps.planName).toBe('PLAN_MONTHLY');
+    expect(monthlyCaps.canUseVoice).toBe(true);
+    expect(monthlyCaps.canUseImages).toBe(true);
   });
 
-  it('marca pago, cancela y expira suscripciones pasando al plan gratis', async () => {
+  it('marca pago, cancela (incluyendo créditos) y expira suscripciones pasando al plan gratis', async () => {
     const plans = new InMemoryPlans([free, weekly]);
     const subs = new InMemorySubscriptions();
     const users = new SpyUsers();
     const notifs = new SpyNotifications();
+    const granter = new SpyCreditsGranter();
     const createNotifs = new CreateNotificationsUseCase(notifs);
 
     await subs.create({
@@ -252,14 +344,20 @@ describe('subscriptions use cases', () => {
       payment: PaymentStatusEnum.REQUESTED,
       coin: CoinTypesEnum.PEN,
       startDate: new Date(),
-      endDate: new Date(),
+      endDate: new Date(Date.now() + 86400000),
       amount: 30,
       annual: false,
       orderCode: '000001',
       createdBy: actor,
     });
 
-    await new MarkPlanPaidUseCase(subs, plans, users, createNotifs).execute({
+    await new MarkPlanPaidUseCase(
+      subs,
+      plans,
+      users,
+      createNotifs,
+      granter,
+    ).execute({
       subscriptionId: 's1',
       actorId: 'admin',
       actor,
@@ -268,19 +366,22 @@ describe('subscriptions use cases', () => {
     expect(subs.items.get('s1')?.toProps().payment).toBe(
       PaymentStatusEnum.PAID,
     );
+    expect(granter.activated).toContain('s1');
     expect(users.assigned[0]).toEqual({
       userId: 'u1',
       input: { subscriptionId: 's1', planId: 'p-week' },
     });
 
-    await new CancelPlanSubscriptionUseCase(subs, plans, createNotifs).execute(
-      's1',
-      'admin',
-      actor,
-    );
+    await new CancelPlanSubscriptionUseCase(
+      subs,
+      plans,
+      createNotifs,
+      granter,
+    ).execute('s1', 'admin', actor);
     expect(subs.items.get('s1')?.toProps().payment).toBe(
       PaymentStatusEnum.CANCELED,
     );
+    expect(granter.canceled).toContain('s1');
 
     const expiredCount = await new ExpireSubscriptionsUseCase(
       subs,

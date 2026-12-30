@@ -19,6 +19,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
   validate(payload: AuthTokenPayload) {
     return {
       _id: payload.sub,
+      username: payload.username ?? null,
       emailOrPhone: payload.emailOrPhone,
       role: payload.role ?? UserRoleEnum.USER,
     };

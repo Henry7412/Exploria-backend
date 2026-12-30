@@ -38,6 +38,7 @@ export class JwtTokenService implements TokenServicePort {
     }
     return {
       sub: claims.sub,
+      username: claims.username ?? null,
       emailOrPhone: claims.emailOrPhone,
       role: claims.role,
     };
@@ -65,6 +66,7 @@ export class JwtTokenService implements TokenServicePort {
     return {
       sub: claims.sub,
       jti: claims.jti,
+      username: claims.username ?? null,
       emailOrPhone: claims.emailOrPhone,
       role: claims.role,
     };

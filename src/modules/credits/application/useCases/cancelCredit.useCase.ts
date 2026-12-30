@@ -48,7 +48,7 @@ export class CancelCreditUseCase {
         {
           type: NotificationTypesEnum.CREDIT_PURCHASE_CANCELLED,
           userId: user.id,
-          message: `Se te han acreditado ${pkg.credits} créditos en tu cuenta.`,
+          message: `Tu solicitud de compra por ${pkg.credits} créditos fue cancelada.`,
           createdBy: {
             names: user.names,
             lastNames: user.lastNames,

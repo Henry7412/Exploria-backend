@@ -4,7 +4,6 @@ import {
   Get,
   Query,
   UseGuards,
-  UseInterceptors,
 } from '@nestjs/common';
 import { Types } from 'mongoose';
 import { I18nService } from 'nestjs-i18n';
@@ -13,7 +12,6 @@ import { GetChatMetricsUseCase } from '@/modules/chatbot/application/useCases/ge
 import { ChatChannel } from '@/modules/chatbot/domain/chatTypes';
 import { UserRoleEnum } from '@/Shared/Domain/Enums/userRole.enum';
 import { Roles } from '@/Shared/Infrastructure/Decorator/Roles.decorator';
-import { SubscriptionGuardInterceptor } from '@/Shared/Infrastructure/Interceptor/GeminiInterceptor/SubscriptionGuardInterceptor';
 import { JwtAuthGuard } from '@/Shared/Infrastructure/Jwt/Guards/JwtAuth.guard';
 import { RolesGuard } from '@/Shared/Infrastructure/Jwt/Guards/Roles.guard';
 import { successResponse } from '@/Shared/Infrastructure/Response/Response.json';
@@ -52,7 +50,6 @@ export class ChatMetricsController {
     private readonly i18n: I18nService,
   ) {}
 
-  @UseInterceptors(SubscriptionGuardInterceptor)
   @Get('summary')
   async summary(
     @Query('from') from?: string,
@@ -68,7 +65,6 @@ export class ChatMetricsController {
     return successResponse(this.i18n, 'message.retrieved', result);
   }
 
-  @UseInterceptors(SubscriptionGuardInterceptor)
   @Get('list')
   async list(
     @Query('from') from?: string,

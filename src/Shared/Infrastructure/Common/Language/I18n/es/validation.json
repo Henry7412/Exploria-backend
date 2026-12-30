@@ -1,5 +1,6 @@
 {
   "hello": "Hola {name}",
+  "username_unique": "El nombre de usuario ya está en uso.",
   "email_unique": "El email ya fue registrado anteriormente.",
   "phone_number_unique": "El número de teléfono ya fue registrado anteriormente.",
   "auth_success": "Ha iniciado sesión de manera satisfactoria.",

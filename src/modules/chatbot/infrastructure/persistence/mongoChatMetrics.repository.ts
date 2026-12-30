@@ -58,10 +58,40 @@ export class MongoChatMetricsRepository implements ChatMetricsRepositoryPort {
     const limit = Math.min(Math.max(params.limit ?? 200, 1), 1000);
 
     return this.model
-      .find(filter)
-      .sort({ createdAt: -1 })
-      .limit(limit)
-      .lean<Record<string, unknown>[]>()
+      .aggregate<Record<string, unknown>>([
+        { $match: filter },
+        { $sort: { createdAt: -1 } },
+        { $limit: limit },
+        {
+          $lookup: {
+            from: 'users',
+            localField: 'userId',
+            foreignField: '_id',
+            as: 'userDoc',
+          },
+        },
+        {
+          $addFields: {
+            user: {
+              $let: {
+                vars: { u: { $arrayElemAt: ['$userDoc', 0] } },
+                in: {
+                  $cond: [
+                    { $ifNull: ['$$u', false] },
+                    {
+                      names: '$$u.names',
+                      lastNames: '$$u.lastNames',
+                      username: '$$u.username',
+                    },
+                    null,
+                  ],
+                },
+              },
+            },
+          },
+        },
+        { $project: { userDoc: 0 } },
+      ])
       .exec();
   }
 

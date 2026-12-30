@@ -27,8 +27,8 @@ export class ForgotPasswordUseCase {
     private readonly config: AppConfigService,
   ) {}
 
-  async execute(email: string): Promise<{ ok: true }> {
-    const user = await this.users.findByEmailOrPhone(email);
+  async execute(emailOrUsername: string): Promise<{ ok: true }> {
+    const user = await this.users.findByIdentifier(emailOrUsername);
     if (!user?.email) {
       return { ok: true };
     }

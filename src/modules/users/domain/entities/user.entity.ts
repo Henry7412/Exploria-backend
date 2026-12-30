@@ -4,6 +4,7 @@ import { VoiceToneEnum } from '@/Shared/Infrastructure/Common/Enum/VoiceTone.enu
 
 export interface UserProps {
   id: string;
+  username?: string | null;
   names: string;
   lastNames: string;
   zipCode: string;
@@ -32,6 +33,7 @@ export interface UserProps {
 }
 
 export interface CreateUserInput {
+  username?: string | null;
   names: string;
   lastNames: string;
   email?: string | null;
@@ -59,6 +61,10 @@ export interface UpdateUserProfileInput {
 }
 
 export interface UpdateUserChatPreferencesInput {
+  jobTitle?: string;
+  favoriteFoods?: string;
+  medicalConsiderations?: string;
+  funFact?: string;
   perspectives?: ProfessionalViewEnum[];
   voiceTones?: VoiceToneEnum[];
 }
@@ -77,6 +83,9 @@ export class UserEntity {
 
   get id(): string {
     return this.props.id;
+  }
+  get username(): string | null {
+    return this.props.username ?? null;
   }
   get names(): string {
     return this.props.names;

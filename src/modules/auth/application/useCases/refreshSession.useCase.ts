@@ -48,7 +48,12 @@ export class RefreshSessionUseCase {
     if (!user) throw new InvalidRefreshTokenError();
 
     const identifier =
-      payload.emailOrPhone || user.email || user.phoneNumber || '';
+      user.username ||
+      payload.username ||
+      payload.emailOrPhone ||
+      user.email ||
+      user.phoneNumber ||
+      '';
     return this.sessions.issue(user, identifier);
   }
 }

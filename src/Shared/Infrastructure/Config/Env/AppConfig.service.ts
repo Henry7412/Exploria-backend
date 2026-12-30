@@ -116,6 +116,7 @@ export class AppConfigService {
       frontendUrl: this.config.get('FRONTEND_URL', { infer: true }),
       passwordResetTtlMinutes:
         this.config.get('PASSWORD_RESET_TTL_MINUTES', { infer: true }) ?? 15,
+      welcomeCredits: this.config.get('WELCOME_CREDITS', { infer: true }) ?? 20,
     };
   }
 

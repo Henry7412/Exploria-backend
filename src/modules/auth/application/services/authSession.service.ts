@@ -23,6 +23,7 @@ export interface AuthSessionView {
   accessToken: string;
   refreshToken: string;
   user: {
+    username: string | null;
     names: string;
     lastNames: string;
     email: string | null;
@@ -46,12 +47,16 @@ export class AuthSessionService {
     private readonly config: AppConfigService,
   ) {}
 
-  async issue(
-    user: UserEntity,
-    emailOrPhone: string,
-  ): Promise<AuthSessionView> {
+  async issue(user: UserEntity, identifier?: string): Promise<AuthSessionView> {
     const jti = randomUUID();
-    const payload = { sub: user.id, emailOrPhone, role: user.role };
+    const emailOrPhone =
+      identifier || user.username || user.email || user.phoneNumber || '';
+    const payload = {
+      sub: user.id,
+      username: user.username,
+      emailOrPhone,
+      role: user.role,
+    };
 
     const accessToken = this.tokens.sign(payload);
     const refreshToken = this.tokens.signRefresh({ ...payload, jti });
@@ -67,6 +72,7 @@ export class AuthSessionService {
       accessToken,
       refreshToken,
       user: {
+        username: user.username,
         names: user.names,
         lastNames: user.lastNames,
         email: user.email,

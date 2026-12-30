@@ -1,7 +1,9 @@
 import { CancelCreditUseCase } from '@/modules/credits/application/useCases/cancelCredit.useCase';
 import { GetCreditDetailUseCase } from '@/modules/credits/application/useCases/getCreditDetail.useCase';
+import { GetUserCreditsBalanceUseCase } from '@/modules/credits/application/useCases/getUserCreditsBalance.useCase';
 import { MarkCreditPaidUseCase } from '@/modules/credits/application/useCases/markCreditPaid.useCase';
 import { RequestUserCreditsUseCase } from '@/modules/credits/application/useCases/requestUserCredits.useCase';
+import { CREDIT_COSTS } from '@/modules/credits/domain/creditCosts';
 import {
   CreateCreditInput,
   CreditEntity,
@@ -97,8 +99,26 @@ class InMemoryCredits implements CreditsRepositoryPort {
   listPaginatedWithOrderCode() {
     return Promise.resolve({ items: [], total: 0 });
   }
-  hasAvailableCredits() {
-    return Promise.resolve(true);
+  getUserBalance(userId: string) {
+    let availableCredits = 0;
+    let pendingCredits = 0;
+    for (const c of this.items.values()) {
+      if (c.userId !== userId || c.quantity <= 0) continue;
+      if (c.payment === PaymentStatusEnum.REQUESTED) {
+        pendingCredits += c.quantity;
+      } else if (
+        c.active &&
+        (c.payment === PaymentStatusEnum.PAID || c.payment === null)
+      ) {
+        availableCredits += c.quantity;
+      }
+    }
+    return Promise.resolve({ availableCredits, pendingCredits });
+  }
+  hasAvailableCredits(userId: string, quantity: number) {
+    return this.getUserBalance(userId).then(
+      (b) => b.availableCredits >= quantity,
+    );
   }
   consumeCreditDynamic(): Promise<CreditEntity> {
     throw new Error('not tested here');
@@ -229,5 +249,35 @@ describe('credits use cases', () => {
     await expect(
       new GetCreditDetailUseCase(credits).execute('nope'),
     ).rejects.toBeInstanceOf(CreditNotFoundError);
+  });
+
+  it('calcula saldo disponible separando créditos pendientes y cancelados', async () => {
+    const credits = new InMemoryCredits();
+    const notifs = new SpyNotifs();
+    const createNotifs = new CreateNotificationsUseCase(notifs);
+
+    await new RequestUserCreditsUseCase(
+      credits,
+      fakePackages,
+      fakeUsers,
+      createNotifs,
+    ).execute('u1', 'pkg1');
+
+    const getBalance = new GetUserCreditsBalanceUseCase(credits);
+    const beforePaid = await getBalance.execute('u1');
+    expect(beforePaid.availableCredits).toBe(0);
+    expect(beforePaid.pendingCredits).toBe(125);
+    expect(beforePaid.costs).toEqual(CREDIT_COSTS);
+
+    await new MarkCreditPaidUseCase(
+      credits,
+      fakeUsers,
+      fakePackages,
+      createNotifs,
+    ).execute('c1');
+
+    const afterPaid = await getBalance.execute('u1');
+    expect(afterPaid.availableCredits).toBe(125);
+    expect(afterPaid.pendingCredits).toBe(0);
   });
 });

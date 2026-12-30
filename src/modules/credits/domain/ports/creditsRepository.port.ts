@@ -39,6 +39,11 @@ export interface CreditDetailView {
   package: { _id: string; name: string } | null;
 }
 
+export interface UserCreditsBalance {
+  availableCredits: number;
+  pendingCredits: number;
+}
+
 export interface CreditsRepositoryPort {
   generateOrderCode(): Promise<string>;
   create(input: CreateCreditInput): Promise<CreditEntity>;
@@ -54,9 +59,12 @@ export interface CreditsRepositoryPort {
     page: number,
     pageSize: number,
   ): Promise<{ items: CreditListRowView[]; total: number }>;
+  getUserBalance(userId: string): Promise<UserCreditsBalance>;
   hasAvailableCredits(userId: string, quantity: number): Promise<boolean>;
   consumeCreditDynamic(
     actor: ConsumeCreditActor,
     quantity?: number,
   ): Promise<CreditEntity>;
+  activateBySubscriptionId?(subscriptionId: string): Promise<void>;
+  cancelBySubscriptionId?(subscriptionId: string): Promise<void>;
 }

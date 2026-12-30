@@ -20,13 +20,21 @@ import { SmtpMailSenderAdapter } from '@/modules/auth/infrastructure/mail/smtpMa
 import { BcryptPasswordHasher } from '@/modules/auth/infrastructure/security/bcryptPasswordHasher';
 import { JwtStrategy } from '@/modules/auth/infrastructure/security/jwt.strategy';
 import { JwtTokenService } from '@/modules/auth/infrastructure/security/jwtTokenService';
+import { CreditsModule } from '@/modules/credits/credits.module';
+import { PlansModule } from '@/modules/plans/plans.module';
 import { UsersModule } from '@/modules/users/users.module';
 import { RedisConfigMain } from '@/Shared/Infrastructure/Config/Redis/RedisConfig.main';
 import { JwtModule } from '@/Shared/Infrastructure/Jwt/Jwt.module';
 import { MailService } from '@/Shared/Infrastructure/Mail/Mail.service';
 
 @Module({
-  imports: [JwtModule, UsersModule, RedisConfigMain],
+  imports: [
+    JwtModule,
+    UsersModule,
+    CreditsModule,
+    PlansModule,
+    RedisConfigMain,
+  ],
   controllers: [AuthController],
   providers: [
     RegisterUserUseCase,

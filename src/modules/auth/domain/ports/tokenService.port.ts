@@ -4,6 +4,7 @@ export const TOKEN_SERVICE = Symbol('TOKEN_SERVICE');
 
 export interface AuthTokenPayload {
   sub: string;
+  username?: string | null;
   emailOrPhone?: string;
   role?: UserRoleEnum;
 }
@@ -11,6 +12,7 @@ export interface AuthTokenPayload {
 export interface RefreshTokenPayload {
   sub: string;
   jti: string;
+  username?: string | null;
   emailOrPhone?: string;
   role?: UserRoleEnum;
 }

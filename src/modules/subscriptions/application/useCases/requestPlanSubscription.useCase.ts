@@ -24,6 +24,7 @@ import {
 import { CoinTypesEnum } from '@/Shared/Domain/Enums/coinTypes.enum';
 import { NotificationTypesEnum } from '@/Shared/Domain/Enums/notificationTypes.enum';
 import { PaymentStatusEnum } from '@/Shared/Infrastructure/Common/Enum/PaymentStatus.enum';
+import { PlanSubscriptionEnum } from '@/Shared/Infrastructure/Common/Enum/PlanSubscription.enum';
 import { SubscriptionStatusEnum } from '@/Shared/Infrastructure/Common/Enum/SubscriptionStatus.enum';
 
 export interface RequestPlanSubscriptionInput {
@@ -55,11 +56,19 @@ export class RequestPlanSubscriptionUseCase {
     const plan = await this.plans.findActiveById(input.planId);
     if (!plan) throw new PlanNotAvailableError();
 
+    // El Plan Gratuito viene incluido automáticamente al registrarse.
+    if (String(plan.name) === String(PlanSubscriptionEnum.PLAN_FREE)) {
+      throw new PlanNotAvailableError();
+    }
+
     const price = plan.calculatePrice(input.annual);
     const endDate = calculateEndDate(plan, now);
 
-    const activeSub = await this.subscriptions.findActiveByUser(input.userId);
-    let status = SubscriptionStatusEnum.ACTIVE;
+    const activeSub = this.subscriptions.findActivePaidByUser
+      ? await this.subscriptions.findActivePaidByUser(input.userId)
+      : await this.subscriptions.findActiveByUser(input.userId);
+
+    let status = SubscriptionStatusEnum.IN_COMING;
 
     if (activeSub) {
       const activePlan = activeSub.planId
@@ -68,18 +77,10 @@ export class RequestPlanSubscriptionUseCase {
       const currentLevel = getUserPlanLevel(activePlan?.name);
       const newLevel = getUserPlanLevel(plan.name);
 
-      if (newLevel > currentLevel) {
-        if (activeSub.id) {
-          await this.subscriptions.updateStatus(
-            activeSub.id,
-            SubscriptionStatusEnum.PAUSED,
-          );
-        }
-      } else if (newLevel < currentLevel) {
-        status = SubscriptionStatusEnum.IN_COMING;
-      } else {
+      if (newLevel === currentLevel) {
         throw new PlanNotAvailableError();
       }
+      status = SubscriptionStatusEnum.IN_COMING;
     }
 
     const orderCode = await this.subscriptions.generateOrderCode();
@@ -97,12 +98,6 @@ export class RequestPlanSubscriptionUseCase {
       createdBy: input.actor,
     });
 
-    if (subscription.id) {
-      await this.users.assignPlan(input.userId, {
-        subscriptionId: subscription.id,
-      });
-    }
-
     if (plan.credits > 0 && subscription.id) {
       await this.creditsGranter.grantForSubscription({
         userId: input.userId,
@@ -115,7 +110,7 @@ export class RequestPlanSubscriptionUseCase {
         {
           type: NotificationTypesEnum.SUBSCRIPTION_PURCHASE_REQUESTED,
           userId: input.userId,
-          message: `Se te han acreditado ${plan.credits} créditos en tu cuenta.`,
+          message: `Tu solicitud de suscripción (${plan.credits} créditos) fue registrada y está pendiente de confirmación.`,
           createdBy: {
             names: input.actor.names,
             lastNames: input.actor.lastNames,

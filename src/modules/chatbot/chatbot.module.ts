@@ -26,12 +26,12 @@ import { MessageSchema } from '@/modules/chatbot/infrastructure/persistence/mess
 import { MongoChatRepository } from '@/modules/chatbot/infrastructure/persistence/mongoChat.repository';
 import { MongoChatMetricsRepository } from '@/modules/chatbot/infrastructure/persistence/mongoChatMetrics.repository';
 import { PromptHistorySchema } from '@/modules/chatbot/infrastructure/persistence/promptHistory.schema';
-import { GoogleSpeechAdapter } from '@/modules/chatbot/infrastructure/speech/googleSpeech.adapter';
+import { GeminiSpeechAdapter } from '@/modules/chatbot/infrastructure/speech/geminiSpeech.adapter';
 import { S3ChatImageStorage } from '@/modules/chatbot/infrastructure/storage/s3ChatImage.storage';
 import { CreditsModule } from '@/modules/credits/credits.module';
-import { CreditsSchema } from '@/modules/credits/infrastructure/persistence/credits.schema';
 import { RagModule } from '@/modules/rag/rag.module';
 import { SubscriptionsSchema } from '@/modules/subscriptions/infrastructure/persistence/subscriptions.schema';
+import { SubscriptionsModule } from '@/modules/subscriptions/subscriptions.module';
 import { UserSchema } from '@/modules/users/infrastructure/persistence/user.schema';
 import { UsersModule } from '@/modules/users/users.module';
 import { NationalitySchema } from '@/Shared/Domain/Schemas/Nationalities.schema';
@@ -47,13 +47,13 @@ import { PerspectiveService } from '@/Shared/Infrastructure/Interceptor/GeminiIn
       { name: 'PromptHistory', schema: PromptHistorySchema },
       { name: 'ChatMetric', schema: ChatMetricSchema },
       { name: 'Nationalities', schema: NationalitySchema },
-      // Necesarios para SubscriptionGuardInterceptor y populate('nationality')
+      // Necesarios para populate('nationality')
       { name: 'Users', schema: UserSchema },
-      { name: 'Credits', schema: CreditsSchema },
       { name: 'Subscriptions', schema: SubscriptionsSchema },
     ]),
     UsersModule,
     CreditsModule,
+    SubscriptionsModule,
     GeminiModule,
     RagModule,
   ],
@@ -73,7 +73,7 @@ import { PerspectiveService } from '@/Shared/Infrastructure/Interceptor/GeminiIn
     { provide: CHAT_REPOSITORY, useClass: MongoChatRepository },
     { provide: CHAT_METRICS_REPOSITORY, useClass: MongoChatMetricsRepository },
     { provide: AI_COMPLETION_PROVIDER, useClass: GeminiCompletionAdapter },
-    { provide: SPEECH_PROVIDER, useClass: GoogleSpeechAdapter },
+    { provide: SPEECH_PROVIDER, useClass: GeminiSpeechAdapter },
     { provide: CHAT_IMAGE_STORAGE, useClass: S3ChatImageStorage },
     {
       provide: CHAT_CONFIG,

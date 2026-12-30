@@ -1,5 +1,6 @@
 {
   "hello": "hello {name}",
+  "username_unique": "The username is already taken.",
   "email_unique": "The email has already been registered.",
   "phone_number_unique": "The number phone has already been registered.",
   "auth_success": "You have successfully logged in",

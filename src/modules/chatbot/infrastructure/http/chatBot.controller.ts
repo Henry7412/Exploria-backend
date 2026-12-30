@@ -128,17 +128,31 @@ export class ChatBotController {
     new TransformBodyImageFileInterceptor(SendMessageDto),
   )
   async sendMessage(
-    @Req() req: { body: SendMessageDto; file?: SendChatMessageFile | null },
+    @Req()
+    req: {
+      body: SendMessageDto;
+      file?: SendChatMessageFile | null;
+      files?: SendChatMessageFile[];
+    },
     @GetAuth() auth: AuthDto,
     @Param() { chatId }: ChatIdParamDto,
     @Body() body: SendMessageDto,
   ) {
     const payload = req.body ?? body;
+    const files =
+      req.files && req.files.length > 0
+        ? req.files
+        : req.file
+          ? [req.file]
+          : payload.file
+            ? [payload.file]
+            : [];
+
     const response = await this.sendChatMessage.execute(toChatActor(auth), {
       chatId,
       deviceId: payload.deviceId,
       value: payload.value,
-      file: req.file ?? payload.file ?? null,
+      files,
     });
     return successResponse(this.i18n, 'message.created', response);
   }

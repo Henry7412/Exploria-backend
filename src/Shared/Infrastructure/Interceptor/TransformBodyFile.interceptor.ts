@@ -33,6 +33,10 @@ export class TransformBodyFileInterceptor<T> implements NestInterceptor {
     }
 
     const { mimetype, fieldname, filename, encoding } = incomingFile;
+    const normalizedMimeType = String(mimetype || '')
+      .split(';')[0]
+      .trim()
+      .toLowerCase();
 
     const allowedMimeTypes = [
       'audio/mpeg', // mp3
@@ -40,12 +44,17 @@ export class TransformBodyFileInterceptor<T> implements NestInterceptor {
       'audio/wav',
       'audio/x-wav',
       'audio/webm',
+      'video/webm',
       'audio/ogg',
+      'audio/opus',
+      'application/ogg',
       'audio/mp4',
+      'audio/m4a',
+      'audio/x-m4a',
       'audio/aac',
     ];
 
-    if (!allowedMimeTypes.includes(mimetype)) {
+    if (!allowedMimeTypes.includes(normalizedMimeType)) {
       return throwError(
         () =>
           new BadRequestException(
@@ -66,7 +75,7 @@ export class TransformBodyFileInterceptor<T> implements NestInterceptor {
         fieldname,
         originalname: filename,
         encoding,
-        mimetype,
+        mimetype: normalizedMimeType,
         buffer: buff,
         size: buff.length,
       };

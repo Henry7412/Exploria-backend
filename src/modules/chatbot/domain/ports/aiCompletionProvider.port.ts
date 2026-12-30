@@ -31,7 +31,8 @@ export interface AiCompletionProviderPort {
   completeChat(params: {
     history: ChatMessageRecord[];
     currentText: string;
-    inlineImage: InlineImageData | null;
+    inlineImage?: InlineImageData | null;
+    inlineImages?: InlineImageData[];
     systemPrompt: string;
     expectJson: boolean;
   }): Promise<AiChatCompletionResult>;
@@ -42,5 +43,6 @@ export interface AiCompletionProviderPort {
     promptRequested: PromptRecord;
     alternativePrompts: PromptRecord[];
     isAuthenticated: boolean;
+    conversationHistory?: string[];
   }): Promise<AiRecommendationResult | null>;
 }

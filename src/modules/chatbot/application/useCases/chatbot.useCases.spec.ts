@@ -1,16 +1,20 @@
 import { CreateOrGetChatUseCase } from '@/modules/chatbot/application/useCases/createOrGetChat.useCase';
+import { GenerateRecommendationUseCase } from '@/modules/chatbot/application/useCases/generateRecommendation.useCase';
 import { GetChatMessagesUseCase } from '@/modules/chatbot/application/useCases/getChatMessages.useCase';
 import { SendChatMessageUseCase } from '@/modules/chatbot/application/useCases/sendChatMessage.useCase';
 import { TranscribeAudioUseCase } from '@/modules/chatbot/application/useCases/transcribeAudio.useCase';
+import { buildChatSystemPrompt } from '@/modules/chatbot/domain/chatPromptPolicy';
 import {
   ChatActor,
   ChatMessageRecord,
   ChatRecord,
+  PromptRecord,
 } from '@/modules/chatbot/domain/chatTypes';
 import {
   ChatForbiddenError,
   ChatNotFoundError,
   ChatUnauthenticatedError,
+  ChatValidationError,
 } from '@/modules/chatbot/domain/errors/chatbot.errors';
 import { AiCompletionProviderPort } from '@/modules/chatbot/domain/ports/aiCompletionProvider.port';
 import { ChatConfigPort } from '@/modules/chatbot/domain/ports/chatConfig.port';
@@ -28,12 +32,16 @@ import { CREDIT_COSTS } from '@/modules/credits/domain/creditCosts';
 import { CreditEntity } from '@/modules/credits/domain/entities/credit.entity';
 import { CreditsRepositoryPort } from '@/modules/credits/domain/ports/creditsRepository.port';
 import { RagQueryUseCase } from '@/modules/rag/application/useCases/ragQuery.useCase';
+import { ActionTypeEnum } from '@/Shared/Infrastructure/Common/Enum/ActionType.enum';
+import { ProfessionalViewEnum } from '@/Shared/Infrastructure/Common/Enum/ProfessionalView.enum';
 import { SystemMessageEnum } from '@/Shared/Infrastructure/Common/Enum/SystemMessage.enum';
+import { VoiceToneEnum } from '@/Shared/Infrastructure/Common/Enum/VoiceTone.enum';
 
 class InMemoryChats implements ChatRepositoryPort {
   private seq = 0;
   readonly chats = new Map<string, ChatRecord>();
   readonly messages: ChatMessageRecord[] = [];
+  prompts: PromptRecord[] = [];
 
   findLatestChat(params: { userId: string | null; deviceId: string }) {
     const found = [...this.chats.values()].find(
@@ -109,7 +117,7 @@ class InMemoryChats implements ChatRepositoryPort {
     });
   }
   getAllActivePrompts() {
-    return Promise.resolve([]);
+    return Promise.resolve(this.prompts);
   }
   findUserProfileById() {
     return Promise.resolve(null);
@@ -167,6 +175,8 @@ describe('chatbot use cases', () => {
         consumed.push(qty);
         return Promise.resolve({} as CreditEntity);
       },
+      getUserBalance: () =>
+        Promise.resolve({ availableCredits: 19, pendingCredits: 0 }),
     } as unknown as CreditsRepositoryPort;
 
     const rag = {
@@ -193,6 +203,8 @@ describe('chatbot use cases', () => {
 
     expect(reply.value).toBe('Visita Miraflores');
     expect(reply.actions).toEqual(['FOOD']);
+    expect(reply.creditsCharged).toBe(CREDIT_COSTS.CHAT_SIMPLE);
+    expect(reply.remainingCredits).toBe(19);
     expect(consumed).toEqual([CREDIT_COSTS.CHAT_SIMPLE]);
     expect(metricsSaved).toHaveLength(1);
     expect(metricsSaved[0].resolved).toBe(true);
@@ -390,6 +402,100 @@ describe('chatbot use cases', () => {
     expect(consumeSpy).toHaveBeenCalledTimes(1);
   });
 
+  it('múltiples imágenes cobran 2 por foto (+1 con texto) y rechaza más de 5', async () => {
+    const chats = new InMemoryChats();
+    const chat = await chats.createChat(actor, 'dev1');
+
+    const hasCreditsSpy = jest.fn().mockResolvedValue(true);
+    const consumeSpy = jest.fn().mockResolvedValue({} as CreditEntity);
+    const completeChatSpy = jest.fn().mockResolvedValue({
+      content: { value: 'Excelente ruta entre esos 3 lugares.', actions: [] },
+      modelUsed: 'gemini-3.5-flash-lite',
+      isError: false,
+      isRateLimited: false,
+      safetyToxicityScore: 0,
+    });
+    const uploadSpy = jest.fn().mockResolvedValue({
+      fullUrl: 'https://cdn.test/img.jpg',
+      key: 'chatbot/u1/chat1/img.jpg',
+      mimeType: 'image/jpeg',
+      size: 1024,
+    });
+
+    const send = new SendChatMessageUseCase(
+      chats,
+      {
+        create: () => Promise.resolve(),
+      } as unknown as ChatMetricsRepositoryPort,
+      {
+        analyzeToxicity: () => Promise.resolve(0),
+        completeChat: completeChatSpy,
+        recommendTravelHighlights: () => Promise.resolve(null),
+      },
+      { uploadChatImage: uploadSpy },
+      {
+        hasAvailableCredits: hasCreditsSpy,
+        consumeCreditDynamic: consumeSpy,
+        getUserBalance: () =>
+          Promise.resolve({ availableCredits: 100, pendingCredits: 0 }),
+      } as unknown as CreditsRepositoryPort,
+      chatConfig,
+      { search: () => Promise.resolve([]) } as unknown as RagQueryUseCase,
+    );
+
+    const makeFile = (idx: number) => ({
+      originalname: `foto${idx}.jpg`,
+      mimetype: 'image/jpeg',
+      size: 1024,
+      bufferBase64: Buffer.from(`img-${idx}`).toString('base64'),
+    });
+
+    // 3 imágenes sin texto = 6 créditos
+    const onlyImages = await send.execute(actor, {
+      chatId: chat.id,
+      deviceId: 'dev1',
+      value: '',
+      files: [makeFile(1), makeFile(2), makeFile(3)],
+    });
+    expect(onlyImages.creditsCharged).toBe(6);
+    expect(hasCreditsSpy).toHaveBeenLastCalledWith(actor.id, 6);
+    expect(consumeSpy).toHaveBeenLastCalledWith(
+      expect.objectContaining({ _id: actor.id }),
+      6,
+    );
+    expect(completeChatSpy).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        inlineImages: expect.arrayContaining([
+          expect.objectContaining({ mimeType: 'image/jpeg' }),
+        ]) as unknown,
+      }),
+    );
+
+    // 3 imágenes + texto = 7 créditos
+    const withText = await send.execute(actor, {
+      chatId: chat.id,
+      deviceId: 'dev1',
+      value: '¿En qué orden visito estos lugares?',
+      files: [makeFile(1), makeFile(2), makeFile(3)],
+    });
+    expect(withText.creditsCharged).toBe(7);
+    expect(hasCreditsSpy).toHaveBeenLastCalledWith(actor.id, 7);
+    expect(consumeSpy).toHaveBeenLastCalledWith(
+      expect.objectContaining({ _id: actor.id }),
+      7,
+    );
+
+    // 6 imágenes -> rechazado
+    await expect(
+      send.execute(actor, {
+        chatId: chat.id,
+        deviceId: 'dev1',
+        value: 'muchas',
+        files: [1, 2, 3, 4, 5, 6].map(makeFile),
+      }),
+    ).rejects.toBeInstanceOf(ChatValidationError);
+  });
+
   it('bloquea mensajes tóxicos sin consumir créditos y rechaza chat ajeno', async () => {
     const chats = new InMemoryChats();
     const chat = await chats.createChat(actor, 'dev1');
@@ -435,19 +541,26 @@ describe('chatbot use cases', () => {
     ).rejects.toBeInstanceOf(ChatNotFoundError);
   });
 
-  it('transcripción de audio exige autenticación y cobra créditos de audio', async () => {
-    const chats = new InMemoryChats();
+  it('transcripción de audio exige autenticación, valida saldo previo y cobra créditos de audio', async () => {
+    const transcribeSpy = jest.fn().mockResolvedValue('Hola Lima');
     const speech: SpeechProviderPort = {
-      transcribe: () => Promise.resolve('Hola Lima'),
+      transcribe: transcribeSpy,
       synthesize: () =>
         Promise.resolve({ buffer: Buffer.from('a'), mimeType: 'audio/mpeg' }),
     };
+    const hasCreditsSpy = jest
+      .fn()
+      .mockResolvedValueOnce(false)
+      .mockResolvedValueOnce(true);
     const consumeSpy = jest.fn().mockResolvedValue({});
     const credits = {
+      hasAvailableCredits: hasCreditsSpy,
       consumeCreditDynamic: consumeSpy,
+      getUserBalance: () =>
+        Promise.resolve({ availableCredits: 19, pendingCredits: 0 }),
     } as unknown as CreditsRepositoryPort;
 
-    const useCase = new TranscribeAudioUseCase(speech, credits, chats);
+    const useCase = new TranscribeAudioUseCase(speech, credits);
 
     await expect(
       useCase.execute(null, {
@@ -457,15 +570,267 @@ describe('chatbot use cases', () => {
       }),
     ).rejects.toBeInstanceOf(ChatUnauthenticatedError);
 
+    await expect(
+      useCase.execute(actor, {
+        buffer: Buffer.from('x'),
+        mimetype: 'audio/mp3',
+        size: 10,
+      }),
+    ).rejects.toBeInstanceOf(ChatValidationError);
+    expect(transcribeSpy).not.toHaveBeenCalled();
+
     const res = await useCase.execute(actor, {
       buffer: Buffer.from('x'),
       mimetype: 'audio/mp3',
       size: 10,
     });
     expect(res.transcript).toBe('Hola Lima');
+    expect(res.creditsCharged).toBe(CREDIT_COSTS.CHAT_SIMPLE);
+    expect(res.remainingCredits).toBe(19);
     expect(consumeSpy).toHaveBeenCalledWith(
       expect.objectContaining({ _id: 'u1' }),
-      CREDIT_COSTS.AUDIO,
+      CREDIT_COSTS.CHAT_SIMPLE,
     );
+  });
+
+  it('respeta restricciones por plan: Gratis bloquea voz e imágenes, Semanal habilita voz y Mensual habilita imágenes', async () => {
+    const transcribeSpy = jest.fn().mockResolvedValue('Hola');
+    const speech: SpeechProviderPort = {
+      transcribe: transcribeSpy,
+      synthesize: () =>
+        Promise.resolve({ buffer: Buffer.from('a'), mimeType: 'audio/mpeg' }),
+    };
+    const credits = {
+      hasAvailableCredits: jest.fn().mockResolvedValue(true),
+      consumeCreditDynamic: jest.fn().mockResolvedValue({}),
+      getUserBalance: () =>
+        Promise.resolve({ availableCredits: 50, pendingCredits: 0 }),
+    } as unknown as CreditsRepositoryPort;
+
+    const freeCaps = {
+      execute: jest.fn().mockResolvedValue({
+        planName: 'PLAN_FREE',
+        planLabel: 'Plan Gratuito',
+        canUseText: true,
+        canUseVoice: false,
+        canUseImages: false,
+        expiresAt: null,
+      }),
+    };
+    const weeklyCaps = {
+      execute: jest.fn().mockResolvedValue({
+        planName: 'PLAN_WEEKLY',
+        planLabel: 'Plan Semanal',
+        canUseText: true,
+        canUseVoice: true,
+        canUseImages: false,
+        expiresAt: null,
+      }),
+    };
+
+    const audioFree = new TranscribeAudioUseCase(
+      speech,
+      credits,
+      freeCaps as never,
+    );
+    await expect(
+      audioFree.execute(actor, {
+        buffer: Buffer.from('x'),
+        mimetype: 'audio/webm',
+        size: 10,
+      }),
+    ).rejects.toBeInstanceOf(ChatValidationError);
+    expect(transcribeSpy).not.toHaveBeenCalled();
+
+    const audioWeekly = new TranscribeAudioUseCase(
+      speech,
+      credits,
+      weeklyCaps as never,
+    );
+    const audioRes = await audioWeekly.execute(actor, {
+      buffer: Buffer.from('x'),
+      mimetype: 'audio/webm',
+      size: 10,
+    });
+    expect(audioRes.transcript).toBe('Hola');
+
+    const chats = new InMemoryChats();
+    const chat = await chats.createChat(actor, 'dev1');
+    const sendWeekly = new SendChatMessageUseCase(
+      chats,
+      {
+        create: () => Promise.resolve(),
+      } as unknown as ChatMetricsRepositoryPort,
+      {
+        analyzeToxicity: () => Promise.resolve(0),
+        completeChat: () =>
+          Promise.resolve({
+            content: 'ok',
+            modelUsed: 'gemini-3.5-flash-lite',
+            isError: false,
+            isRateLimited: false,
+            safetyToxicityScore: 0,
+          }),
+        recommendTravelHighlights: () => Promise.resolve(null),
+      },
+      {} as ChatImageStoragePort,
+      credits,
+      chatConfig,
+      { search: () => Promise.resolve([]) } as unknown as RagQueryUseCase,
+      weeklyCaps as never,
+    );
+
+    await expect(
+      sendWeekly.execute(actor, {
+        chatId: chat.id,
+        deviceId: 'dev1',
+        value: '¿Qué es?',
+        files: [
+          {
+            originalname: 'foto.jpg',
+            mimetype: 'image/jpeg',
+            size: 100,
+            bufferBase64: Buffer.from('img').toString('base64'),
+          },
+        ],
+      }),
+    ).rejects.toBeInstanceOf(ChatValidationError);
+  });
+
+  it('mantiene continuidad en chat y pasa historial (con lugares ya recomendados) a recomendaciones', async () => {
+    const promptWithHistory = buildChatSystemPrompt({
+      isWhatsApp: false,
+      alternativesSection: '',
+      ragContext: '',
+      hasHistory: true,
+    });
+    expect(promptWithHistory).toContain('NO vuelvas a saludar');
+
+    const chats = new InMemoryChats();
+    const chat = await chats.createChat(actor, 'dev1');
+    chats.prompts = [
+      {
+        name: ActionTypeEnum.BUSINESS_BEST_PLACES_TO_EAT,
+        shortIntro: 'Dónde comer bien',
+        promptIntro: 'Recomienda lugares para comer bien en Lima',
+        types: [],
+        dataFocus: '',
+        extraInstructions: '',
+      },
+    ];
+
+    await chats.saveMessage({
+      chatId: chat.id,
+      role: 'user',
+      value: 'Estoy paseando por Barranco',
+    });
+    await chats.saveMessage({
+      chatId: chat.id,
+      role: 'model',
+      value: {
+        value: 'Barranco tiene rincones geniales.',
+        recommendations: [{ name: 'Puente de los Suspiros' }],
+      },
+    });
+
+    const recommendSpy = jest.fn().mockResolvedValue({
+      value: 'Siguiendo por Barranco, aquí tienes excelentes opciones.',
+      actions: [],
+      recommendations: [{ name: 'Isolina Taberna Peruana', external: false }],
+    });
+
+    const useCase = new GenerateRecommendationUseCase(
+      chats,
+      {
+        analyzeToxicity: () => Promise.resolve(0),
+        completeChat: () => Promise.reject(new Error('not used')),
+        recommendTravelHighlights: recommendSpy,
+      },
+      {
+        hasAvailableCredits: () => Promise.resolve(true),
+        consumeCreditDynamic: () => Promise.resolve({} as CreditEntity),
+        getUserBalance: () =>
+          Promise.resolve({ availableCredits: 90, pendingCredits: 0 }),
+      } as unknown as CreditsRepositoryPort,
+      chatConfig,
+    );
+
+    const res = await useCase.execute(actor, {
+      action: ActionTypeEnum.BUSINESS_BEST_PLACES_TO_EAT,
+      chatId: chat.id,
+      deviceId: 'dev1',
+    });
+
+    expect(res.remainingCredits).toBe(90);
+    expect(recommendSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        conversationHistory: [
+          'Usuario: Estoy paseando por Barranco',
+          'Asistente: Barranco tiene rincones geniales. [Recomendados: Puente de los Suspiros]',
+        ],
+      }),
+    );
+    expect(
+      chats.messages.some(
+        (m) => m.role === 'user' && m.value === 'Dónde comer bien',
+      ),
+    ).toBe(true);
+  });
+
+  it('inyecta preferencias del chat (tono, perspectiva, alergias, comidas) en el prompt de SendChatMessage', async () => {
+    const chats = new InMemoryChats();
+    const chat = await chats.createChat(actor, 'dev1');
+    const stored = chats.chats.get(chat.id);
+    stored.jobTitle = 'Fotógrafo';
+    stored.favoriteFoods = 'Ceviche';
+    stored.medicalConsiderations = 'Alergia al maní';
+    stored.funFact = 'Ama el café de especialidad';
+    stored.voiceTones = [VoiceToneEnum.HUMOROUS];
+    stored.perspectives = [ProfessionalViewEnum.FOOD_CRITIC];
+
+    const completeChatSpy = jest.fn().mockResolvedValue({
+      content: { value: 'Respuesta personalizada', actions: [] },
+      modelUsed: 'gemini-3.5-flash-lite',
+      isError: false,
+      isRateLimited: false,
+      safetyToxicityScore: 0,
+    });
+
+    const send = new SendChatMessageUseCase(
+      chats,
+      {
+        create: () => Promise.resolve(),
+      } as unknown as ChatMetricsRepositoryPort,
+      {
+        analyzeToxicity: () => Promise.resolve(0),
+        completeChat: completeChatSpy,
+        recommendTravelHighlights: () => Promise.resolve(null),
+      },
+      {} as ChatImageStoragePort,
+      {
+        hasAvailableCredits: () => Promise.resolve(true),
+        consumeCreditDynamic: () => Promise.resolve({} as CreditEntity),
+        getUserBalance: () =>
+          Promise.resolve({ availableCredits: 50, pendingCredits: 0 }),
+      } as unknown as CreditsRepositoryPort,
+      chatConfig,
+      { search: () => Promise.resolve([]) } as unknown as RagQueryUseCase,
+    );
+
+    await send.execute(actor, {
+      chatId: chat.id,
+      deviceId: 'dev1',
+      value: '¿Dónde almuerzo hoy?',
+    });
+
+    const callArg = completeChatSpy.mock.calls[0][0] as {
+      systemPrompt: string;
+    };
+    expect(callArg.systemPrompt).toContain('Fotógrafo');
+    expect(callArg.systemPrompt).toContain('Ceviche');
+    expect(callArg.systemPrompt).toContain('Alergia al maní');
+    expect(callArg.systemPrompt).toContain('Ama el café de especialidad');
+    expect(callArg.systemPrompt).toContain('Divertido');
+    expect(callArg.systemPrompt).toContain('Gastronómico');
   });
 });

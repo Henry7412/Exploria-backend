@@ -27,9 +27,25 @@ export function messageToText(value: any): string {
   if (typeof value === 'string') return value;
 
   if (typeof value === 'object') {
-    if (typeof value.value === 'string') return value.value;
+    const baseText =
+      typeof value.value === 'string'
+        ? value.value
+        : typeof value.text === 'string'
+          ? value.text
+          : '';
 
-    if (typeof value.text === 'string') return value.text;
+    const recNames = Array.isArray(value.recommendations)
+      ? value.recommendations
+          .map((r: any) => (typeof r?.name === 'string' ? r.name.trim() : ''))
+          .filter(Boolean)
+      : [];
+
+    if (baseText || recNames.length > 0) {
+      const suffix = recNames.length
+        ? ` [Recomendados: ${recNames.join(', ')}]`
+        : '';
+      return `${baseText}${suffix}`.trim();
+    }
 
     try {
       return JSON.stringify(value);
