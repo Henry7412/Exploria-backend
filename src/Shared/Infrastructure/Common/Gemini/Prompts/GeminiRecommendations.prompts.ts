@@ -22,9 +22,20 @@ export class GeminiRecommendationsPrompts {
     logged: boolean = false,
     conversationHistory: string[] = [],
   ) {
-    const langTranslated = i18n.translate(`enum.languages.${preferredLang}`, {
-      lang: 'es',
-    });
+    const normalizedLang = String(preferredLang || 'ES')
+      .trim()
+      .toUpperCase();
+    const langDisplayMap: Record<string, string> = {
+      ES: 'Español',
+      EN: 'English (Inglés)',
+      PT: 'Português (Portugués)',
+      FR: 'Français (Francés)',
+    };
+    const langTranslated =
+      langDisplayMap[normalizedLang] ??
+      i18n.translate(`enum.languages.${normalizedLang}`, {
+        lang: 'es',
+      });
 
     const perspectiveList = (preferences.perspectives ?? [])
       .map(
@@ -78,7 +89,7 @@ export class GeminiRecommendationsPrompts {
     const hasHistory = conversationHistory.length > 0;
 
     const mainGuidelinesArr = [
-      'Responde SIEMPRE en el idioma preferido del usuario.',
+      `Responde SIEMPRE en ${langTranslated} (el mensaje introductorio, los nombres/descripciones de recomendaciones y consejos deben estar redactados en ${langTranslated}).`,
       'Personaliza tus recomendaciones según el perfil.',
       'No incluyas información sensible ni datos personales.',
       voiceToneList.length

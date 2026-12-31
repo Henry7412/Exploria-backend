@@ -2,6 +2,7 @@ import {
   BadRequestException,
   Body,
   Controller,
+  Delete,
   Get,
   Param,
   Post,
@@ -15,8 +16,10 @@ import { I18nService } from 'nestjs-i18n';
 
 import { CreateNewChatUseCase } from '@/modules/chatbot/application/useCases/createNewChat.useCase';
 import { CreateOrGetChatUseCase } from '@/modules/chatbot/application/useCases/createOrGetChat.useCase';
+import { DeleteUserChatUseCase } from '@/modules/chatbot/application/useCases/deleteUserChat.useCase';
 import { GenerateRecommendationUseCase } from '@/modules/chatbot/application/useCases/generateRecommendation.useCase';
 import { GetChatMessagesUseCase } from '@/modules/chatbot/application/useCases/getChatMessages.useCase';
+import { ListUserChatsUseCase } from '@/modules/chatbot/application/useCases/listUserChats.useCase';
 import {
   SendChatMessageFile,
   SendChatMessageUseCase,
@@ -40,6 +43,7 @@ import { StoreChatDto } from '@/modules/chatbot/infrastructure/http/dto/storeCha
 import { AuthDto } from '@/Shared/Infrastructure/Common/Dto/Auth.dto';
 import { GetAuth } from '@/Shared/Infrastructure/Decorator/Auth.decorator';
 import { Guest } from '@/Shared/Infrastructure/Decorator/Guest.decorator';
+import { getCurrentLocale } from '@/Shared/Infrastructure/Helper/I18n.helper';
 import { SubscriptionGuardInterceptor } from '@/Shared/Infrastructure/Interceptor/GeminiInterceptor/SubscriptionGuardInterceptor';
 import { TransformBodyFileInterceptor } from '@/Shared/Infrastructure/Interceptor/TransformBodyFile.interceptor';
 import { TransformBodyImageFileInterceptor } from '@/Shared/Infrastructure/Interceptor/TransformBodyImageFileInterceptor';
@@ -60,6 +64,8 @@ export class ChatBotController {
   constructor(
     private readonly createOrGetChat: CreateOrGetChatUseCase,
     private readonly createNewChat: CreateNewChatUseCase,
+    private readonly listUserChats: ListUserChatsUseCase,
+    private readonly deleteUserChat: DeleteUserChatUseCase,
     private readonly syncChatMemory: SyncChatMemoryUseCase,
     private readonly sendChatMessage: SendChatMessageUseCase,
     private readonly generateRecommendation: GenerateRecommendationUseCase,
@@ -76,9 +82,28 @@ export class ChatBotController {
     const { justCreated, ...data } = await this.createOrGetChat.execute(
       toChatActor(auth),
       body.deviceId,
+      { forceNew: body.forceNew },
     );
     const msgKey = justCreated ? 'message.created' : 'message.retrieved';
     return successResponse(this.i18n, msgKey, data);
+  }
+
+  @Get('chats')
+  async listChats(@GetAuth() auth: AuthDto) {
+    const response = await this.listUserChats.execute(toChatActor(auth));
+    return successResponse(this.i18n, 'message.found', response);
+  }
+
+  @Delete('chat/:chatId')
+  async deleteChat(
+    @GetAuth() auth: AuthDto,
+    @Param() { chatId }: ChatIdParamDto,
+  ) {
+    const response = await this.deleteUserChat.execute(
+      toChatActor(auth),
+      chatId,
+    );
+    return successResponse(this.i18n, 'message.deleted', response);
   }
 
   @Guest()
@@ -91,7 +116,6 @@ export class ChatBotController {
     return successResponse(this.i18n, 'message.created', response);
   }
 
-  @Guest()
   @Put('chat/memory-sync')
   async memorySync(@GetAuth() auth: AuthDto, @Body() body: ChatMemoryDto) {
     const { chatId, ...memory } = body;
@@ -116,6 +140,7 @@ export class ChatBotController {
         action: body.action,
         chatId: body.chatId ?? null,
         deviceId: body.deviceId,
+        lang: getCurrentLocale(),
       },
     );
     return successResponse(this.i18n, 'message.updated', { items: [response] });
@@ -153,6 +178,7 @@ export class ChatBotController {
       deviceId: payload.deviceId,
       value: payload.value,
       files,
+      lang: getCurrentLocale(),
     });
     return successResponse(this.i18n, 'message.created', response);
   }

@@ -1,7 +1,7 @@
 import { HarmCategory, HarmProbability, ThinkingLevel } from '@google/genai';
 import { ConfigService } from '@nestjs/config';
 import { I18nService } from 'nestjs-i18n';
-import { ChatGeminiCompletionUtils } from './ChatGeminiCompletion.utils';
+import { ChatGeminiCompletionUtils } from '@/Shared/Infrastructure/Common/Gemini/Utils/ChatGeminiCompletion.utils';
 
 const mockGenerateContent = jest.fn();
 

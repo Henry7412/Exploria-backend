@@ -35,7 +35,7 @@ export class UploadChatImageUseCase {
       const caps = await this.capabilities.execute(actor.id);
       if (!caps.canUseImages) {
         throw new ChatValidationError(
-          'El análisis de imágenes está disponible en el Plan Mensual. Mejora tu plan para enviar fotos.',
+          'validation.images_requires_monthly_plan',
         );
       }
     }

@@ -6,6 +6,7 @@ import {
   ChatActor,
   ChatMessageRecord,
   ChatRecord,
+  ChatSummaryRecord,
   PromptRecord,
   UserProfileSnapshot,
 } from '@/modules/chatbot/domain/chatTypes';
@@ -27,12 +28,24 @@ type PromptLean = PromptHistoryDocument & {
   shortIntro?: string;
 };
 
+interface ChatSummaryAggRow {
+  _id: Types.ObjectId;
+  name?: string | null;
+  createdAt?: Date;
+  updatedAt?: Date | null;
+  messageCount: number;
+  lastMessageAt?: Date | null;
+  lastMessageValue?: unknown;
+  firstUserValue?: unknown;
+}
+
 const toChatRecord = (doc: ChatLean): ChatRecord => ({
   id: doc._id.toString(),
   name: doc.name ?? null,
   deviceId: doc.deviceId,
   user: Boolean(doc.user),
   current: doc.current,
+  active: doc.active !== false,
   businessPath: doc.businessPath ?? null,
   createdById: doc.createdBy?._id ? String(doc.createdBy._id) : null,
   medicalConsiderations: doc.medicalConsiderations ?? '',
@@ -41,6 +54,8 @@ const toChatRecord = (doc: ChatLean): ChatRecord => ({
   funFact: doc.funFact ?? '',
   perspectives: doc.perspectives ?? [],
   voiceTones: doc.voiceTones ?? [],
+  createdAt: doc.createdAt,
+  updatedAt: doc.updatedAt ?? null,
 });
 
 const toMessageRecord = (doc: MessageLean): ChatMessageRecord => ({
@@ -52,6 +67,29 @@ const toMessageRecord = (doc: MessageLean): ChatMessageRecord => ({
   deviceId: doc.deviceId,
   createdAt: doc.createdAt,
 });
+
+function extractPreviewText(value: unknown, maxLen = 90): string {
+  if (typeof value === 'string') {
+    const clean = value.replace(/\s+/g, ' ').trim();
+    return clean.length > maxLen
+      ? `${clean.slice(0, maxLen - 1).trim()}…`
+      : clean;
+  }
+  if (value && typeof value === 'object') {
+    const obj = value as Record<string, unknown>;
+    const raw =
+      typeof obj.value === 'string'
+        ? obj.value
+        : typeof obj.text === 'string'
+          ? obj.text
+          : '';
+    const clean = raw.replace(/\s+/g, ' ').trim();
+    return clean.length > maxLen
+      ? `${clean.slice(0, maxLen - 1).trim()}…`
+      : clean;
+  }
+  return '';
+}
 
 @Injectable()
 export class MongoChatRepository implements ChatRepositoryPort {
@@ -68,14 +106,20 @@ export class MongoChatRepository implements ChatRepositoryPort {
     userId: string | null;
     deviceId: string;
   }): Promise<ChatRecord | null> {
-    const filter: Record<string, unknown> = {
-      deviceId: params.deviceId,
-      'createdBy._id': params.userId ?? null,
-    };
+    const filter: Record<string, unknown> = params.userId
+      ? {
+          'createdBy._id': params.userId,
+          active: { $ne: false },
+        }
+      : {
+          deviceId: params.deviceId,
+          'createdBy._id': null,
+          active: { $ne: false },
+        };
 
     const doc = await this.chatModel
       .findOne(filter)
-      .sort({ createdAt: -1 })
+      .sort({ updatedAt: -1, createdAt: -1 })
       .lean<ChatLean>()
       .exec();
 
@@ -84,8 +128,8 @@ export class MongoChatRepository implements ChatRepositoryPort {
 
   async findCurrentChat(deviceId: string): Promise<ChatRecord | null> {
     const doc = await this.chatModel
-      .findOne({ deviceId, current: true })
-      .sort({ createdAt: -1 })
+      .findOne({ deviceId, current: true, active: { $ne: false } })
+      .sort({ updatedAt: -1, createdAt: -1 })
       .lean<ChatLean>()
       .exec();
 
@@ -95,7 +139,10 @@ export class MongoChatRepository implements ChatRepositoryPort {
   async findChatById(chatId: string): Promise<ChatRecord | null> {
     if (!Types.ObjectId.isValid(chatId)) return null;
 
-    const doc = await this.chatModel.findById(chatId).lean<ChatLean>().exec();
+    const doc = await this.chatModel
+      .findOne({ _id: new Types.ObjectId(chatId), active: { $ne: false } })
+      .lean<ChatLean>()
+      .exec();
 
     return doc ? toChatRecord(doc) : null;
   }
@@ -105,6 +152,7 @@ export class MongoChatRepository implements ChatRepositoryPort {
     deviceId: string,
     current?: boolean,
   ): Promise<ChatRecord> {
+    const now = new Date();
     const createdBy = actor
       ? {
           _id: actor.id,
@@ -122,7 +170,9 @@ export class MongoChatRepository implements ChatRepositoryPort {
     const created = await this.chatModel.create({
       createdBy,
       deviceId,
-      createdAt: new Date(),
+      createdAt: now,
+      updatedAt: now,
+      active: true,
       user: false,
       ...(current !== undefined && { current }),
     });
@@ -133,6 +183,16 @@ export class MongoChatRepository implements ChatRepositoryPort {
   async setCurrentFalse(chatId: string): Promise<void> {
     await this.chatModel
       .updateOne({ _id: chatId }, { $set: { current: false } })
+      .exec();
+  }
+
+  async softDeleteChat(chatId: string): Promise<void> {
+    if (!Types.ObjectId.isValid(chatId)) return;
+    await this.chatModel
+      .updateOne(
+        { _id: new Types.ObjectId(chatId) },
+        { $set: { active: false, current: false, updatedAt: new Date() } },
+      )
       .exec();
   }
 
@@ -159,6 +219,9 @@ export class MongoChatRepository implements ChatRepositoryPort {
   async updateChatNameIfEmpty(chatId: string, name: string): Promise<void> {
     if (!Types.ObjectId.isValid(chatId) || !name) return;
 
+    const cleanName = name.replace(/\s+/g, ' ').trim().slice(0, 64);
+    if (!cleanName) return;
+
     const chat = await this.chatModel
       .findById(chatId)
       .select('name')
@@ -167,17 +230,20 @@ export class MongoChatRepository implements ChatRepositoryPort {
 
     if (chat && (!chat.name || chat.name.trim() === '')) {
       await this.chatModel
-        .updateOne({ _id: chatId }, { $set: { name } })
+        .updateOne({ _id: chatId }, { $set: { name: cleanName } })
         .exec();
     }
   }
 
   async saveMessage(input: SaveChatMessageInput): Promise<ChatMessageRecord> {
+    const now = input.createdAt ?? new Date();
+    const validChatObjectId =
+      input.chatId && Types.ObjectId.isValid(input.chatId)
+        ? new Types.ObjectId(input.chatId)
+        : null;
+
     const created = await this.messageModel.create({
-      chatId:
-        input.chatId && Types.ObjectId.isValid(input.chatId)
-          ? new Types.ObjectId(input.chatId)
-          : null,
+      chatId: validChatObjectId,
       role: input.role,
       value: input.value,
       ...(input.model !== undefined && { model: input.model }),
@@ -194,8 +260,14 @@ export class MongoChatRepository implements ChatRepositoryPort {
           picture: input.createdBy.picture,
         },
       }),
-      createdAt: input.createdAt ?? new Date(),
+      createdAt: now,
     });
+
+    if (validChatObjectId) {
+      await this.chatModel
+        .updateOne({ _id: validChatObjectId }, { $set: { updatedAt: now } })
+        .exec();
+    }
 
     return toMessageRecord(created.toObject() as MessageLean);
   }
@@ -205,6 +277,132 @@ export class MongoChatRepository implements ChatRepositoryPort {
     return this.messageModel
       .countDocuments({ chatId: new Types.ObjectId(chatId), role: 'user' })
       .exec();
+  }
+
+  async countGuestUserMessagesByDevice(deviceId: string): Promise<number> {
+    if (!deviceId || !deviceId.trim()) return 0;
+    return this.messageModel
+      .countDocuments({
+        deviceId: deviceId.trim(),
+        role: 'user',
+        'createdBy._id': null,
+      })
+      .exec();
+  }
+
+  async listUserChats(
+    userId: string,
+    limit = 30,
+  ): Promise<ChatSummaryRecord[]> {
+    if (!Types.ObjectId.isValid(userId)) return [];
+
+    const userObjectId = new Types.ObjectId(userId);
+    const safeLimit = Math.max(1, Math.min(limit, 50));
+
+    const rows = await this.chatModel
+      .aggregate<ChatSummaryAggRow>([
+        {
+          $match: {
+            'createdBy._id': { $in: [userObjectId, userId] },
+            active: { $ne: false },
+          },
+        },
+        {
+          $addFields: {
+            sortDate: { $ifNull: ['$updatedAt', '$createdAt'] },
+          },
+        },
+        { $sort: { sortDate: -1 } },
+        { $limit: safeLimit * 2 },
+        {
+          $lookup: {
+            from: 'messages',
+            let: { cid: '$_id' },
+            pipeline: [
+              {
+                $match: {
+                  $expr: { $eq: ['$chatId', '$$cid'] },
+                  role: { $in: ['user', 'model'] },
+                },
+              },
+              { $sort: { createdAt: 1 } },
+              {
+                $project: {
+                  role: 1,
+                  value: 1,
+                  createdAt: 1,
+                },
+              },
+            ],
+            as: 'msgs',
+          },
+        },
+        {
+          $addFields: {
+            messageCount: { $size: '$msgs' },
+            lastMsg: { $arrayElemAt: ['$msgs', -1] },
+            firstUserMsg: {
+              $arrayElemAt: [
+                {
+                  $filter: {
+                    input: '$msgs',
+                    as: 'm',
+                    cond: { $eq: ['$$m.role', 'user'] },
+                  },
+                },
+                0,
+              ],
+            },
+          },
+        },
+        { $match: { messageCount: { $gt: 0 } } },
+        {
+          $project: {
+            _id: 1,
+            name: 1,
+            createdAt: 1,
+            updatedAt: 1,
+            messageCount: 1,
+            lastMessageAt: '$lastMsg.createdAt',
+            lastMessageValue: '$lastMsg.value',
+            firstUserValue: '$firstUserMsg.value',
+          },
+        },
+        {
+          $addFields: {
+            effectiveLastAt: {
+              $ifNull: [
+                '$lastMessageAt',
+                { $ifNull: ['$updatedAt', '$createdAt'] },
+              ],
+            },
+          },
+        },
+        { $sort: { effectiveLastAt: -1 } },
+        { $limit: safeLimit },
+      ])
+      .exec();
+
+    return rows.map((row) => {
+      const titleFromName = (row.name ?? '').replace(/\s+/g, ' ').trim();
+      const titleFromUser = extractPreviewText(row.firstUserValue, 60);
+      const preview = extractPreviewText(row.lastMessageValue, 90);
+      const createdAt = row.createdAt ? new Date(row.createdAt) : new Date();
+      const lastActivityAt = row.lastMessageAt
+        ? new Date(row.lastMessageAt)
+        : row.updatedAt
+          ? new Date(row.updatedAt)
+          : createdAt;
+
+      return {
+        _id: row._id.toString(),
+        title: titleFromName || titleFromUser || preview || '',
+        lastMessagePreview: preview,
+        messageCount: row.messageCount ?? 0,
+        lastActivityAt,
+        createdAt,
+      };
+    });
   }
 
   async getRecentMessages(

@@ -3,9 +3,11 @@ import { MongooseModule } from '@nestjs/mongoose';
 
 import { CreateNewChatUseCase } from '@/modules/chatbot/application/useCases/createNewChat.useCase';
 import { CreateOrGetChatUseCase } from '@/modules/chatbot/application/useCases/createOrGetChat.useCase';
+import { DeleteUserChatUseCase } from '@/modules/chatbot/application/useCases/deleteUserChat.useCase';
 import { GenerateRecommendationUseCase } from '@/modules/chatbot/application/useCases/generateRecommendation.useCase';
 import { GetChatMessagesUseCase } from '@/modules/chatbot/application/useCases/getChatMessages.useCase';
 import { GetChatMetricsUseCase } from '@/modules/chatbot/application/useCases/getChatMetrics.useCase';
+import { ListUserChatsUseCase } from '@/modules/chatbot/application/useCases/listUserChats.useCase';
 import { SendChatMessageUseCase } from '@/modules/chatbot/application/useCases/sendChatMessage.useCase';
 import { SyncChatMemoryUseCase } from '@/modules/chatbot/application/useCases/syncChatMemory.useCase';
 import { SynthesizeSpeechUseCase } from '@/modules/chatbot/application/useCases/synthesizeSpeech.useCase';
@@ -62,6 +64,8 @@ import { PerspectiveService } from '@/Shared/Infrastructure/Interceptor/GeminiIn
     PerspectiveService,
     CreateOrGetChatUseCase,
     CreateNewChatUseCase,
+    ListUserChatsUseCase,
+    DeleteUserChatUseCase,
     SyncChatMemoryUseCase,
     SendChatMessageUseCase,
     GenerateRecommendationUseCase,

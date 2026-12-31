@@ -9,10 +9,10 @@ import { GeminiService } from '@/Shared/Infrastructure/Common/Gemini/Service/Gem
 const NO_SPEECH_SENTINEL = '__NO_SPEECH__';
 
 const TRANSCRIPTION_SYSTEM_PROMPT = [
-  'Eres un transcriptor de audio preciso.',
-  'Transcribe exactamente lo que dice la persona en el audio (principalmente español de Perú y Latinoamérica, respetando nombres de lugares, distritos y platos típicos).',
-  'Devuelve ÚNICAMENTE el texto transcrito con puntuación natural, sin comillas envolventes, sin etiquetas ni comentarios adicionales.',
-  `Si el audio está en silencio, inaudible o no contiene voz humana reconocible, responde exactamente: ${NO_SPEECH_SENTINEL}`,
+  'You are an accurate multilingual audio transcriber.',
+  'Transcribe faithfully what the speaker says in the EXACT language they speak (Spanish, English, Portuguese, or French), preserving proper nouns of places, districts, and Peruvian dishes in Lima.',
+  'Return ONLY the transcribed text with natural punctuation, without surrounding quotes, labels, or extra commentary.',
+  `If the audio is silent, inaudible, or contains no recognizable human speech, reply with exactly: ${NO_SPEECH_SENTINEL}`,
 ].join(' ');
 
 function normalizeAudioMimeType(mimetype: string): string {

@@ -1,14 +1,17 @@
 {
   "logged_out": "Successfully logged out.",
-  "successful_service": "Successful service.",
-  "created": "Was successfully created.",
-  "updated": "Was successfully updated.",
-  "deleted": "Was successfully deleted.",
-  "deactivate": "was successfully deactivate.",
-  "user_does_not_register": "The user has not been registered.",
+  "successful_service": "Service completed successfully.",
+  "created": "Created successfully.",
+  "updated": "Updated successfully.",
+  "deleted": "Deleted successfully.",
+  "found": "Information retrieved successfully.",
+  "retrieved": "Messages loaded successfully.",
+  "deactivate": "Deactivated successfully.",
+  "user_does_not_register": "The user could not be registered.",
   "business_does_not_register": "The company cannot add the new user.",
   "the_password_used_before": "The password provided has been used before.",
-  "error_when_returning_ai_result": "Error when returning AI result.",
+  "error_when_returning_ai_result": "Error returning the artificial intelligence response.",
   "ai_rate_limit_exceeded": "The assistant temporarily reached its query limit. Please try again in a minute.",
-  "it_was_cloned_successfully": "it was cloned successfully"
+  "it_was_cloned_successfully": "Cloned successfully.",
+  "unpublished_content": "No published content available to generate PDF."
 }

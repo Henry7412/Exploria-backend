@@ -1,5 +1,5 @@
 import { HarmCategory, HarmProbability } from '@google/genai';
-import { PerspectiveService } from './PerspectiveService';
+import { PerspectiveService } from '@/Shared/Infrastructure/Interceptor/GeminiInterceptor/PerspectiveService';
 
 describe('PerspectiveService', () => {
   let service: PerspectiveService;

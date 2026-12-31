@@ -35,11 +35,16 @@ import {
 import { ActionTypeEnum } from '@/Shared/Infrastructure/Common/Enum/ActionType.enum';
 import { ChatActionsEnum } from '@/Shared/Infrastructure/Common/Enum/ChatActions.enum';
 import { SystemMessageEnum } from '@/Shared/Infrastructure/Common/Enum/SystemMessage.enum';
+import {
+  getCurrentLocale,
+  normalizeLocale,
+} from '@/Shared/Infrastructure/Helper/I18n.helper';
 
 export interface GenerateRecommendationInput {
   action: ActionTypeEnum;
   chatId: string | null;
   deviceId: string;
+  lang?: string;
 }
 
 export interface GenerateRecommendationResult {
@@ -134,7 +139,11 @@ export class GenerateRecommendationUseCase {
     );
 
     const preferences = await this.resolveProfile(actor, chat);
-    const preferredLang = preferences.languages[0] ?? 'ES';
+    const requestLocale = input.lang
+      ? normalizeLocale(input.lang)
+      : getCurrentLocale();
+    const preferredLang =
+      requestLocale.toUpperCase() || preferences.languages[0] || 'ES';
 
     const recentMessages = input.chatId
       ? await this.chats.getRecentMessages(
@@ -243,6 +252,7 @@ export class GenerateRecommendationUseCase {
             createdAt: new Date(),
           });
         }
+        await this.chats.updateChatNameIfEmpty(input.chatId, actionText);
       }
 
       const savedMessage = await this.chats.saveMessage({

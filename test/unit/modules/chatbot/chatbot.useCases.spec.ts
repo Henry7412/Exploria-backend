@@ -1,9 +1,18 @@
-import { CreateOrGetChatUseCase } from '@/modules/chatbot/application/useCases/createOrGetChat.useCase';
+import {
+  CreateOrGetChatUseCase,
+  USER_CHAT_INACTIVITY_MS,
+} from '@/modules/chatbot/application/useCases/createOrGetChat.useCase';
+import { DeleteUserChatUseCase } from '@/modules/chatbot/application/useCases/deleteUserChat.useCase';
 import { GenerateRecommendationUseCase } from '@/modules/chatbot/application/useCases/generateRecommendation.useCase';
 import { GetChatMessagesUseCase } from '@/modules/chatbot/application/useCases/getChatMessages.useCase';
+import { ListUserChatsUseCase } from '@/modules/chatbot/application/useCases/listUserChats.useCase';
 import { SendChatMessageUseCase } from '@/modules/chatbot/application/useCases/sendChatMessage.useCase';
+import { SyncChatMemoryUseCase } from '@/modules/chatbot/application/useCases/syncChatMemory.useCase';
 import { TranscribeAudioUseCase } from '@/modules/chatbot/application/useCases/transcribeAudio.useCase';
-import { buildChatSystemPrompt } from '@/modules/chatbot/domain/chatPromptPolicy';
+import {
+  buildChatSystemPrompt,
+  getDefaultImagePrompt,
+} from '@/modules/chatbot/domain/chatPromptPolicy';
 import {
   ChatActor,
   ChatMessageRecord,
@@ -32,6 +41,7 @@ import { CREDIT_COSTS } from '@/modules/credits/domain/creditCosts';
 import { CreditEntity } from '@/modules/credits/domain/entities/credit.entity';
 import { CreditsRepositoryPort } from '@/modules/credits/domain/ports/creditsRepository.port';
 import { RagQueryUseCase } from '@/modules/rag/application/useCases/ragQuery.useCase';
+import { UsersRepositoryPort } from '@/modules/users/domain/ports/usersRepository.port';
 import { ActionTypeEnum } from '@/Shared/Infrastructure/Common/Enum/ActionType.enum';
 import { ProfessionalViewEnum } from '@/Shared/Infrastructure/Common/Enum/ProfessionalView.enum';
 import { SystemMessageEnum } from '@/Shared/Infrastructure/Common/Enum/SystemMessage.enum';
@@ -44,27 +54,40 @@ class InMemoryChats implements ChatRepositoryPort {
   prompts: PromptRecord[] = [];
 
   findLatestChat(params: { userId: string | null; deviceId: string }) {
-    const found = [...this.chats.values()].find(
-      (c) => c.deviceId === params.deviceId && c.createdById === params.userId,
-    );
+    const found = [...this.chats.values()]
+      .filter(
+        (c) =>
+          c.active !== false &&
+          (params.userId
+            ? c.createdById === params.userId
+            : c.deviceId === params.deviceId && c.createdById === null),
+      )
+      .sort(
+        (a, b) =>
+          (b.updatedAt?.getTime() ?? b.createdAt?.getTime() ?? 0) -
+          (a.updatedAt?.getTime() ?? a.createdAt?.getTime() ?? 0),
+      )[0];
     return Promise.resolve(found ?? null);
   }
   findCurrentChat(deviceId: string) {
     const found = [...this.chats.values()].find(
-      (c) => c.deviceId === deviceId && c.current,
+      (c) => c.deviceId === deviceId && c.current && c.active !== false,
     );
     return Promise.resolve(found ?? null);
   }
   findChatById(chatId: string) {
-    return Promise.resolve(this.chats.get(chatId) ?? null);
+    const found = this.chats.get(chatId);
+    return Promise.resolve(found && found.active !== false ? found : null);
   }
   createChat(actor: ChatActor | null, deviceId: string, current = false) {
     const id = `chat${++this.seq}`;
+    const now = new Date();
     const record: ChatRecord = {
       id,
       deviceId,
       user: false,
       current,
+      active: true,
       createdById: actor?.id ?? null,
       medicalConsiderations: '',
       favoriteFoods: '',
@@ -72,9 +95,37 @@ class InMemoryChats implements ChatRepositoryPort {
       funFact: '',
       perspectives: [],
       voiceTones: [],
+      createdAt: now,
+      updatedAt: now,
     };
     this.chats.set(id, record);
     return Promise.resolve(record);
+  }
+  softDeleteChat(chatId: string) {
+    const chat = this.chats.get(chatId);
+    if (chat) {
+      chat.active = false;
+      chat.current = false;
+    }
+    return Promise.resolve();
+  }
+  listUserChats(userId: string) {
+    const result = [...this.chats.values()]
+      .filter((c) => c.active !== false && c.createdById === userId)
+      .map((c) => {
+        const msgs = this.messages.filter((m) => m.chatId === c.id);
+        const lastVal = msgs[msgs.length - 1]?.value;
+        return {
+          _id: c.id,
+          title: c.name || 'Conversación',
+          lastMessagePreview: typeof lastVal === 'string' ? lastVal : '',
+          messageCount: msgs.length,
+          lastActivityAt: c.updatedAt ?? c.createdAt ?? new Date(),
+          createdAt: c.createdAt ?? new Date(),
+        };
+      })
+      .filter((item) => item.messageCount > 0);
+    return Promise.resolve(result);
   }
   setCurrentFalse() {
     return Promise.resolve();
@@ -832,5 +883,158 @@ describe('chatbot use cases', () => {
     expect(callArg.systemPrompt).toContain('Ama el café de especialidad');
     expect(callArg.systemPrompt).toContain('Divertido');
     expect(callArg.systemPrompt).toContain('Gastronómico');
+  });
+
+  it('adapta el systemPrompt y el prompt de imágenes al idioma solicitado (es/en/pt/fr)', async () => {
+    expect(
+      buildChatSystemPrompt({
+        isWhatsApp: false,
+        alternativesSection: '',
+        ragContext: '',
+        lang: 'en',
+      }),
+    ).toContain('English');
+    expect(
+      buildChatSystemPrompt({
+        isWhatsApp: false,
+        alternativesSection: '',
+        ragContext: '',
+        lang: 'pt',
+      }),
+    ).toContain('Português');
+    expect(
+      buildChatSystemPrompt({
+        isWhatsApp: false,
+        alternativesSection: '',
+        ragContext: '',
+        lang: 'fr',
+      }),
+    ).toContain('Français');
+    expect(getDefaultImagePrompt('en', false)).toContain('in English');
+    expect(getDefaultImagePrompt('pt', true)).toContain('em português');
+    expect(getDefaultImagePrompt('fr', false)).toContain('en français');
+
+    const chats = new InMemoryChats();
+    const chat = await chats.createChat(actor, 'dev1');
+    const completeChatSpy = jest.fn().mockResolvedValue({
+      content: { value: 'Visit Barranco!', actions: [] },
+      modelUsed: 'gemini-3.5-flash-lite',
+      isError: false,
+      isRateLimited: false,
+      safetyToxicityScore: 0,
+    });
+
+    const send = new SendChatMessageUseCase(
+      chats,
+      {
+        create: () => Promise.resolve(),
+      } as unknown as ChatMetricsRepositoryPort,
+      {
+        analyzeToxicity: () => Promise.resolve(0),
+        completeChat: completeChatSpy,
+        recommendTravelHighlights: () => Promise.resolve(null),
+      },
+      {} as ChatImageStoragePort,
+      {
+        hasAvailableCredits: () => Promise.resolve(true),
+        consumeCreditDynamic: () => Promise.resolve({} as CreditEntity),
+        getUserBalance: () =>
+          Promise.resolve({ availableCredits: 40, pendingCredits: 0 }),
+      } as unknown as CreditsRepositoryPort,
+      chatConfig,
+      { search: () => Promise.resolve([]) } as unknown as RagQueryUseCase,
+    );
+
+    await send.execute(actor, {
+      chatId: chat.id,
+      deviceId: 'dev1',
+      value: 'Where should I go in Lima?',
+      lang: 'en',
+    });
+
+    const callArg = completeChatSpy.mock.calls[0][0] as {
+      systemPrompt: string;
+    };
+    expect(callArg.systemPrompt).toContain('English');
+  });
+
+  it('abre chat nuevo tras inactividad prolongada y permite listar y eliminar historial del usuario', async () => {
+    const chats = new InMemoryChats();
+    const createOrGet = new CreateOrGetChatUseCase(chats);
+    const listUseCase = new ListUserChatsUseCase(chats);
+    const deleteUseCase = new DeleteUserChatUseCase(chats);
+
+    const first = await createOrGet.execute(actor, 'dev1');
+    await chats.saveMessage({
+      chatId: first.chat._id,
+      role: 'user',
+      value: '¿Qué hacer en Barranco?',
+    });
+
+    // Simular 13 horas de inactividad en el primer chat
+    const storedFirst = chats.chats.get(first.chat._id);
+    storedFirst.updatedAt = new Date(
+      Date.now() - USER_CHAT_INACTIVITY_MS - 60_000,
+    );
+
+    const afterIdle = await createOrGet.execute(actor, 'dev1');
+    expect(afterIdle.justCreated).toBe(true);
+    expect(afterIdle.chat._id).not.toBe(first.chat._id);
+
+    // Invitado no puede listar historial
+    await expect(listUseCase.execute(null)).rejects.toBeInstanceOf(
+      ChatUnauthenticatedError,
+    );
+
+    const history = await listUseCase.execute(actor);
+    expect(history.items).toHaveLength(1);
+    expect(history.items[0]._id).toBe(first.chat._id);
+
+    // Otro usuario no puede eliminar chat ajeno
+    const other: ChatActor = { id: 'u2', names: 'Luis', lastNames: 'Paz' };
+    await expect(
+      deleteUseCase.execute(other, first.chat._id),
+    ).rejects.toBeInstanceOf(ChatForbiddenError);
+
+    // El dueño sí puede eliminarlo
+    const del = await deleteUseCase.execute(actor, first.chat._id);
+    expect(del.deleted).toBe(true);
+
+    const afterDelete = await listUseCase.execute(actor);
+    expect(afterDelete.items).toHaveLength(0);
+  });
+
+  it('exige usuario autenticado y dueño del chat para guardar preferencias (SyncChatMemoryUseCase)', async () => {
+    const chats = new InMemoryChats();
+    const chat = await chats.createChat(actor, 'dev1');
+    const updatePrefsSpy = jest.fn().mockResolvedValue(true);
+    const usersRepo = {
+      updateChatPreferences: updatePrefsSpy,
+    } as unknown as UsersRepositoryPort;
+
+    const syncUseCase = new SyncChatMemoryUseCase(chats, usersRepo);
+
+    await expect(
+      syncUseCase.execute(null, chat.id, { user: false, jobTitle: 'Turista' }),
+    ).rejects.toBeInstanceOf(ChatUnauthenticatedError);
+
+    const other: ChatActor = { id: 'u2', names: 'Luis', lastNames: 'Paz' };
+    await expect(
+      syncUseCase.execute(other, chat.id, { user: false, jobTitle: 'Turista' }),
+    ).rejects.toBeInstanceOf(ChatForbiddenError);
+
+    const ok = await syncUseCase.execute(actor, chat.id, {
+      user: true,
+      jobTitle: 'Viajero',
+      favoriteFoods: 'Ceviche',
+    });
+    expect(ok.data.value).toBe('MEMORY_UPDATED');
+    expect(updatePrefsSpy).toHaveBeenCalledWith(
+      actor.id,
+      expect.objectContaining({
+        jobTitle: 'Viajero',
+        favoriteFoods: 'Ceviche',
+      }),
+    );
   });
 });
