@@ -1,7 +1,9 @@
 import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 
+import { GetMyRouteUseCase } from '@/modules/users/application/useCases/getMyRoute.useCase';
 import { ListUsersAdminUseCase } from '@/modules/users/application/useCases/listUsersAdmin.useCase';
+import { SaveMyRouteUseCase } from '@/modules/users/application/useCases/saveMyRoute.useCase';
 import { UpdateProfileUseCase } from '@/modules/users/application/useCases/updateProfile.useCase';
 import { UpdateUserRoleUseCase } from '@/modules/users/application/useCases/updateUserRole.useCase';
 import { UpdateUserStatusUseCase } from '@/modules/users/application/useCases/updateUserStatus.useCase';
@@ -18,6 +20,8 @@ import { S3UserPictureStorage } from '@/modules/users/infrastructure/storage/s3U
   imports: [MongooseModule.forFeature([{ name: 'Users', schema: UserSchema }])],
   controllers: [UsersController, BackOfficeUsersController],
   providers: [
+    GetMyRouteUseCase,
+    SaveMyRouteUseCase,
     UpdateProfileUseCase,
     UploadUserPictureUseCase,
     ListUsersAdminUseCase,

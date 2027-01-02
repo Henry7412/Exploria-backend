@@ -9,6 +9,7 @@ import {
   UpdateUserProfileInput,
   UserEntity,
 } from '@/modules/users/domain/entities/user.entity';
+import { SavedRouteItemRecord } from '@/modules/users/domain/entities/savedRoute.types';
 import {
   AdminUserRowView,
   ListUsersAdminParams,
@@ -307,5 +308,32 @@ export class MongoUsersRepository implements UsersRepositoryPort {
       .updateOne({ _id: userId }, { $set: { active, updatedAt: new Date() } })
       .exec();
     return res.matchedCount > 0;
+  }
+
+  async getSavedRoute(userId: string): Promise<SavedRouteItemRecord[]> {
+    if (!Types.ObjectId.isValid(userId)) return [];
+    const doc = await this.model
+      .findOne({ _id: userId, active: true })
+      .select('savedRoute')
+      .lean<{ savedRoute?: SavedRouteItemRecord[] }>()
+      .exec();
+
+    return Array.isArray(doc?.savedRoute) ? doc.savedRoute : [];
+  }
+
+  async replaceSavedRoute(
+    userId: string,
+    items: SavedRouteItemRecord[],
+  ): Promise<SavedRouteItemRecord[] | null> {
+    if (!Types.ObjectId.isValid(userId)) return null;
+    const res = await this.model
+      .updateOne(
+        { _id: userId, active: true },
+        { $set: { savedRoute: items, updatedAt: new Date() } },
+      )
+      .exec();
+
+    if (res.matchedCount === 0) return null;
+    return items;
   }
 }

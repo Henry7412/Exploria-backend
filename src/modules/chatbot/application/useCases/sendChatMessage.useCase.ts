@@ -1,8 +1,10 @@
 import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 
+import { assertChatAccess } from '@/modules/chatbot/domain/chatOwnershipPolicy';
 import {
   buildChatSystemPrompt,
   buildPreferencesPromptSection,
+  getDefaultImagePrompt,
   hasUserPreferences,
   resolveChatModelEnum,
 } from '@/modules/chatbot/domain/chatPromptPolicy';
@@ -13,7 +15,6 @@ import {
   UserProfileSnapshot,
 } from '@/modules/chatbot/domain/chatTypes';
 import {
-  ChatForbiddenError,
   ChatNotFoundError,
   ChatUnauthenticatedError,
   ChatValidationError,
@@ -48,6 +49,10 @@ import { RagQueryUseCase } from '@/modules/rag/application/useCases/ragQuery.use
 import { GetUserCapabilitiesUseCase } from '@/modules/subscriptions/application/useCases/getUserCapabilities.useCase';
 import { ChatModelsEnum } from '@/Shared/Infrastructure/Common/Enum/ChatModels.enum';
 import { SystemMessageEnum } from '@/Shared/Infrastructure/Common/Enum/SystemMessage.enum';
+import {
+  getCurrentLocale,
+  normalizeLocale,
+} from '@/Shared/Infrastructure/Helper/I18n.helper';
 
 export interface SendChatMessageFile {
   originalname?: string;
@@ -62,6 +67,7 @@ export interface SendChatMessageInput {
   value?: string;
   file?: SendChatMessageFile | null;
   files?: SendChatMessageFile[];
+  lang?: string;
 }
 
 export interface SendChatMessageResult {
@@ -75,12 +81,6 @@ export interface SendChatMessageResult {
 }
 
 const MAX_CHAT_IMAGES = 5;
-
-const DEFAULT_IMAGE_ONLY_PROMPT =
-  'Identifica este lugar, plato o elemento turístico en Lima y ofrece información útil y recomendaciones relacionadas.';
-
-const DEFAULT_MULTI_IMAGE_PROMPT =
-  'Analiza estas imágenes (lugares, platos o elementos turísticos en Lima), compáralas o relaciónalas y ofrece información útil y recomendaciones.';
 
 @Injectable()
 export class SendChatMessageUseCase {
@@ -117,20 +117,18 @@ export class SendChatMessageUseCase {
           : [];
 
     if (!text && files.length === 0) {
-      throw new ChatValidationError('Debe enviar un mensaje o una imagen.');
+      throw new ChatValidationError('validation.message_or_image_required');
     }
 
     if (files.length > MAX_CHAT_IMAGES) {
-      throw new ChatValidationError(
-        `Puedes adjuntar hasta ${MAX_CHAT_IMAGES} imágenes por mensaje.`,
-      );
+      throw new ChatValidationError('validation.max_chat_images');
     }
 
     if (files.length > 0 && actor?.id && this.capabilities) {
       const caps = await this.capabilities.execute(actor.id);
       if (!caps.canUseImages) {
         throw new ChatValidationError(
-          'El análisis de imágenes está disponible en el Plan Mensual. Mejora tu plan para enviar fotos.',
+          'validation.images_requires_monthly_plan',
         );
       }
     }
@@ -165,9 +163,7 @@ export class SendChatMessageUseCase {
       const chat = await this.chats.findChatById(input.chatId);
       if (!chat) throw new ChatNotFoundError();
 
-      if (actor?.id && chat.createdById !== actor.id) {
-        throw new ChatForbiddenError();
-      }
+      assertChatAccess(chat, actor, deviceId);
 
       toxicity = text ? await this.ai.analyzeToxicity(text) : 0;
       if ((toxicity ?? 0) > 0.7) {
@@ -265,31 +261,10 @@ export class SendChatMessageUseCase {
         }
       }
 
-      await this.chats.saveMessage({
-        chatId: chat.id,
-        role: 'user',
-        value:
-          savedImages.length > 0
-            ? {
-                text,
-                image: savedImages[0],
-                images: savedImages,
-              }
-            : text,
-        toxicity: toxicity ?? 0,
-        createdBy,
-        deviceId,
-        createdAt: new Date(),
-      });
-
-      const history = await this.chats.getRecentMessages(
+      const historyWithoutLastUser = await this.chats.getRecentMessages(
         chat.id,
         this.chatConfig.historyLimit,
       );
-      const historyWithoutLastUser =
-        history.length && history[history.length - 1]?.role === 'user'
-          ? history.slice(0, -1)
-          : history;
 
       const ragHits =
         !isWhatsApp && text ? await this.ragQuery.search(text, 4) : [];
@@ -331,18 +306,23 @@ export class SendChatMessageUseCase {
       const preferencesSection =
         buildPreferencesPromptSection(effectiveProfile);
 
+      const locale = input.lang
+        ? normalizeLocale(input.lang)
+        : getCurrentLocale();
+
       const systemPrompt = buildChatSystemPrompt({
         isWhatsApp,
         alternativesSection,
         ragContext,
         hasHistory: historyWithoutLastUser.length > 0,
         preferencesSection,
+        lang: locale,
       });
 
-      const defaultImagePrompt =
-        inlineImages.length > 1
-          ? DEFAULT_MULTI_IMAGE_PROMPT
-          : DEFAULT_IMAGE_ONLY_PROMPT;
+      const defaultImagePrompt = getDefaultImagePrompt(
+        locale,
+        inlineImages.length > 1,
+      );
 
       const completion = await this.ai.completeChat({
         history: historyWithoutLastUser,
@@ -366,10 +346,43 @@ export class SendChatMessageUseCase {
         this.chatConfig.geminiModel,
       );
 
+      // Si la IA falló (ej. 503 UNAVAILABLE o 429), no guardamos el turno ni consumimos
+      // créditos ni oportunidades gratuitas de invitado; la métrica igual registra el fallo.
+      if (!resolved) {
+        return {
+          _id: null,
+          role: 'model',
+          value: completion.content,
+          actions: [],
+          createdAt: new Date(),
+        };
+      }
+
+      await this.chats.saveMessage({
+        chatId: chat.id,
+        role: 'user',
+        value:
+          savedImages.length > 0
+            ? {
+                text,
+                image: savedImages[0],
+                images: savedImages,
+              }
+            : text,
+        toxicity: toxicity ?? 0,
+        createdBy,
+        deviceId,
+        createdAt: new Date(),
+      });
+
+      if (text) {
+        await this.chats.updateChatNameIfEmpty(chat.id, text);
+      }
+
       // Solo se descuenta el crédito si la IA respondió sin error.
       let creditsCharged = 0;
       let remainingCredits: number | undefined;
-      if (actor?.id && resolved) {
+      if (actor?.id) {
         await this.credits.consumeCreditDynamic(
           {
             _id: actor.id,

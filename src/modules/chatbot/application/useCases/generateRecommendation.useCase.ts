@@ -1,5 +1,6 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 
+import { assertChatAccess } from '@/modules/chatbot/domain/chatOwnershipPolicy';
 import {
   formatConversationHistory,
   hasUserPreferences,
@@ -11,7 +12,6 @@ import {
   UserProfileSnapshot,
 } from '@/modules/chatbot/domain/chatTypes';
 import {
-  ChatForbiddenError,
   ChatNotFoundError,
   ChatResultsNotFoundError,
 } from '@/modules/chatbot/domain/errors/chatbot.errors';
@@ -35,11 +35,16 @@ import {
 import { ActionTypeEnum } from '@/Shared/Infrastructure/Common/Enum/ActionType.enum';
 import { ChatActionsEnum } from '@/Shared/Infrastructure/Common/Enum/ChatActions.enum';
 import { SystemMessageEnum } from '@/Shared/Infrastructure/Common/Enum/SystemMessage.enum';
+import {
+  getCurrentLocale,
+  normalizeLocale,
+} from '@/Shared/Infrastructure/Helper/I18n.helper';
 
 export interface GenerateRecommendationInput {
   action: ActionTypeEnum;
   chatId: string | null;
   deviceId: string;
+  lang?: string;
 }
 
 export interface GenerateRecommendationResult {
@@ -94,9 +99,7 @@ export class GenerateRecommendationUseCase {
       chat = await this.chats.findChatById(input.chatId);
       if (!chat) throw new ChatNotFoundError();
 
-      if (actor?.id && chat.createdById !== actor.id) {
-        throw new ChatForbiddenError();
-      }
+      assertChatAccess(chat, actor, input.deviceId);
     }
 
     const shouldChargeUser = Boolean(actor?.id && !chat?.businessPath);
@@ -134,7 +137,11 @@ export class GenerateRecommendationUseCase {
     );
 
     const preferences = await this.resolveProfile(actor, chat);
-    const preferredLang = preferences.languages[0] ?? 'ES';
+    const requestLocale = input.lang
+      ? normalizeLocale(input.lang)
+      : getCurrentLocale();
+    const preferredLang =
+      requestLocale.toUpperCase() || preferences.languages[0] || 'ES';
 
     const recentMessages = input.chatId
       ? await this.chats.getRecentMessages(
@@ -243,6 +250,7 @@ export class GenerateRecommendationUseCase {
             createdAt: new Date(),
           });
         }
+        await this.chats.updateChatNameIfEmpty(input.chatId, actionText);
       }
 
       const savedMessage = await this.chats.saveMessage({

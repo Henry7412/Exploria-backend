@@ -2,6 +2,7 @@ import {
   ChatActor,
   ChatMessageRecord,
   ChatRecord,
+  ChatSummaryRecord,
   PromptRecord,
   UserProfileSnapshot,
 } from '@/modules/chatbot/domain/chatTypes';
@@ -42,7 +43,10 @@ export interface ChatRepositoryPort {
     userId: string | null;
     deviceId: string;
   }): Promise<ChatRecord | null>;
-  findCurrentChat(deviceId: string): Promise<ChatRecord | null>;
+  findCurrentChat(
+    deviceId: string,
+    userId?: string | null,
+  ): Promise<ChatRecord | null>;
   findChatById(chatId: string): Promise<ChatRecord | null>;
   createChat(
     actor: ChatActor | null,
@@ -54,6 +58,9 @@ export interface ChatRepositoryPort {
   updateChatNameIfEmpty(chatId: string, name: string): Promise<void>;
   saveMessage(input: SaveChatMessageInput): Promise<ChatMessageRecord>;
   countUserMessages(chatId: string): Promise<number>;
+  countGuestUserMessagesByDevice?(deviceId: string): Promise<number>;
+  listUserChats?(userId: string, limit?: number): Promise<ChatSummaryRecord[]>;
+  softDeleteChat?(chatId: string): Promise<void>;
   getRecentMessages(
     chatId: string,
     limit: number,

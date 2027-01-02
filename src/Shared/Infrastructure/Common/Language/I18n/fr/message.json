@@ -1,0 +1,17 @@
+{
+  "logged_out": "Déconnexion réussie.",
+  "successful_service": "Service effectué avec succès.",
+  "created": "Créé avec succès.",
+  "updated": "Mis à jour avec succès.",
+  "deleted": "Supprimé avec succès.",
+  "found": "Informations récupérées avec succès.",
+  "retrieved": "Messages chargés avec succès.",
+  "deactivate": "Désactivé avec succès.",
+  "user_does_not_register": "Impossible d'enregistrer l'utilisateur.",
+  "business_does_not_register": "L'entreprise ne peut pas ajouter le nouvel utilisateur.",
+  "the_password_used_before": "Le mot de passe fourni a déjà été utilisé.",
+  "error_when_returning_ai_result": "Erreur lors du retour de la réponse de l'intelligence artificielle.",
+  "ai_rate_limit_exceeded": "L'assistant a temporairement atteint sa limite de requêtes. Veuillez réessayer dans une minute.",
+  "it_was_cloned_successfully": "Cloné avec succès.",
+  "unpublished_content": "Aucun contenu publié disponible pour générer le PDF."
+}

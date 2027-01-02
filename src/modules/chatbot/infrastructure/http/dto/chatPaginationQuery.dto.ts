@@ -1,5 +1,12 @@
 import { Transform } from 'class-transformer';
-import { IsInt, IsNotEmpty, IsNumber, Min } from 'class-validator';
+import {
+  IsInt,
+  IsNotEmpty,
+  IsNumber,
+  IsOptional,
+  IsString,
+  Min,
+} from 'class-validator';
 
 export class ChatPaginationQueryDto {
   @IsNotEmpty()
@@ -15,4 +22,8 @@ export class ChatPaginationQueryDto {
   @Min(1)
   @Transform(({ value }) => Number(value))
   pageSize: number = 10;
+
+  @IsOptional()
+  @IsString()
+  deviceId?: string;
 }

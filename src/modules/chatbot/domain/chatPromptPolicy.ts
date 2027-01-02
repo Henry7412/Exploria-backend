@@ -82,15 +82,51 @@ export function buildPreferencesPromptSection(
   ].join('\n');
 }
 
+export const LANGUAGE_PROMPT_NAMES: Record<'es' | 'en' | 'pt' | 'fr', string> =
+  {
+    es: 'español',
+    en: 'English (inglés)',
+    pt: 'Português (portugués)',
+    fr: 'Français (francés)',
+  };
+
+export function getDefaultImagePrompt(
+  lang: 'es' | 'en' | 'pt' | 'fr',
+  isMultiple: boolean,
+): string {
+  if (lang === 'en') {
+    return isMultiple
+      ? 'Analyze these images (places, dishes, or tourist sights in Lima), relate them, and provide helpful information and recommendations in English.'
+      : 'Identify this place, dish, or tourist sight in Lima and provide helpful information and related recommendations in English.';
+  }
+  if (lang === 'pt') {
+    return isMultiple
+      ? 'Analise estas imagens (lugares, pratos ou pontos turísticos em Lima), relacione-as e ofereça informações úteis e recomendações em português.'
+      : 'Identifique este lugar, prato ou ponto turístico em Lima e ofereça informações úteis e recomendações relacionadas em português.';
+  }
+  if (lang === 'fr') {
+    return isMultiple
+      ? 'Analysez ces images (lieux, plats ou sites touristiques à Lima), mettez-les en relation et fournissez des informations utiles et des recommandations en français.'
+      : 'Identifiez ce lieu, plat ou site touristique à Lima et fournissez des informations utiles et des recommandations associées en français.';
+  }
+  return isMultiple
+    ? 'Analiza estas imágenes (lugares, platos o elementos turísticos en Lima), compáralas o relaciónalas y ofrece información útil y recomendaciones.'
+    : 'Identifica este lugar, plato o elemento turístico en Lima y ofrece información útil y recomendaciones relacionadas.';
+}
+
 export function buildChatSystemPrompt(params: {
   isWhatsApp: boolean;
   alternativesSection: string;
   ragContext: string;
   hasHistory?: boolean;
   preferencesSection?: string;
+  lang?: 'es' | 'en' | 'pt' | 'fr';
 }): string {
+  const targetLang = params.lang ?? 'es';
+  const targetLangLabel = LANGUAGE_PROMPT_NAMES[targetLang] ?? 'español';
+
   const continuityRule = params.hasHistory
-    ? 'La conversación YA está en curso: NO vuelvas a saludar (prohibido iniciar con "Hola", "Hola de nuevo", "Buenos días", "Bienvenido", etc.) ni a presentarte otra vez. Responde directo continuando el hilo actual y evita repetir lugares ya recomendados.'
+    ? 'La conversación YA está en curso: NO vuelvas a saludar (prohibido iniciar con "Hola", "Hello", "Olá", "Bonjour", etc.) ni a presentarte otra vez. Responde directo continuando el hilo actual y evita repetir lugares ya recomendados.'
     : 'Responde directo y amable; solo saluda brevemente si el usuario te saludó primero.';
 
   const prefsBlock = params.preferencesSection
@@ -99,7 +135,7 @@ export function buildChatSystemPrompt(params: {
 
   if (params.isWhatsApp) {
     return `
-Eres un experto en turismo en Lima. Responde SIEMPRE en español.
+Eres un experto en turismo en Lima. Responde SIEMPRE en ${targetLangLabel}.
 Devuelve SOLO TEXTO PLANO (sin JSON, sin markdown).
 No uses asteriscos (*), ni títulos con #, ni backticks.
 Sé claro, natural y útil.
@@ -109,18 +145,18 @@ Máximo 6-8 líneas. Si listás, usa viñetas con "-" (guion).
   }
 
   return `
-Eres un experto en turismo en Lima. Responde SIEMPRE en español de forma clara y útil.
+Eres un experto en turismo en Lima. Responde SIEMPRE en ${targetLangLabel} de forma clara, natural y útil (todo el texto dentro de "value" debe estar en ${targetLangLabel}).
 
 La respuesta debe ser un JSON válido, sin texto adicional fuera del JSON.
 El JSON debe tener siempre las claves "value" y "actions".
-"value" es un string con la respuesta a la conversación actual.
-"actions" es un arreglo (array) de strings con posibles acciones o preguntas de seguimiento.
+"value" es un string en ${targetLangLabel} con la respuesta a la conversación actual.
+"actions" es un arreglo (array) de strings con códigos exactos de acciones o preguntas de seguimiento (de la lista de sugerencias).
 Si no hay acciones, "actions" debe ser un arreglo vacío ([]).
 
 IMPORTANTE:
 Ten en cuenta que esta respuesta forma parte de una conversación y que recibes el hilo completo.
 ${continuityRule}${prefsBlock}
-${params.alternativesSection ? `### Sugerencias:\n${params.alternativesSection}\n` : ''}
+${params.alternativesSection ? `### Sugerencias (devuelve solo los códigos exactos en "actions"):\n${params.alternativesSection}\n` : ''}
 
 Ejemplo:
 { "value": "Aquí está la información que solicitaste.", "actions": ["DESTINY_FIND_BEST_VIEWS"] }

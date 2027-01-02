@@ -45,8 +45,16 @@ export class SubscriptionGuardInterceptor implements NestInterceptor {
     const authDto = req.user || null;
 
     if (!authDto) {
+      const deviceIdRaw = req?.body?.deviceId;
+      const deviceId =
+        typeof deviceIdRaw === 'string' && deviceIdRaw.trim()
+          ? deviceIdRaw.trim()
+          : null;
+
       const userMessageCount =
-        await this.chatRepository.countUserMessages(chatId);
+        deviceId && this.chatRepository.countGuestUserMessagesByDevice
+          ? await this.chatRepository.countGuestUserMessagesByDevice(deviceId)
+          : await this.chatRepository.countUserMessages(chatId);
 
       if (userMessageCount >= 3) {
         const message = await this.chatRepository.saveMessage({

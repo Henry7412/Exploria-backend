@@ -7,6 +7,13 @@ import {
   ChatRepositoryPort,
 } from '@/modules/chatbot/domain/ports/chatRepository.port';
 
+export const GUEST_CHAT_INACTIVITY_MS = 2 * 60 * 60 * 1000; // 2 horas
+export const USER_CHAT_INACTIVITY_MS = 12 * 60 * 60 * 1000; // 12 horas
+
+export interface CreateOrGetChatOptions {
+  forceNew?: boolean;
+}
+
 @Injectable()
 export class CreateOrGetChatUseCase {
   constructor(
@@ -17,14 +24,33 @@ export class CreateOrGetChatUseCase {
   async execute(
     actor: ChatActor | null,
     deviceId: string,
+    options?: CreateOrGetChatOptions,
   ): Promise<{ chat: ChatPreferences; justCreated: boolean }> {
     const userId = actor?.id ?? null;
+    const forceNew = Boolean(options?.forceNew);
 
-    let chat = await this.chats.findLatestChat({ deviceId, userId });
+    let chat = forceNew
+      ? null
+      : await this.chats.findLatestChat({ deviceId, userId });
     let justCreated = false;
 
+    if (chat) {
+      const lastActivity = chat.updatedAt ?? chat.createdAt ?? null;
+      const thresholdMs = userId
+        ? USER_CHAT_INACTIVITY_MS
+        : GUEST_CHAT_INACTIVITY_MS;
+
+      if (lastActivity && Date.now() - lastActivity.getTime() >= thresholdMs) {
+        const msgCount = await this.chats.countUserMessages(chat.id);
+        // Solo crea uno nuevo si el anterior tenía mensajes (evita chats vacíos duplicados).
+        if (msgCount > 0) {
+          chat = null;
+        }
+      }
+    }
+
     if (!chat) {
-      chat = await this.chats.createChat(actor, deviceId);
+      chat = await this.chats.createChat(actor, deviceId, true);
       justCreated = true;
     }
 

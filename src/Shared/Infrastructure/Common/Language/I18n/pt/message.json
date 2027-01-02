@@ -1,0 +1,17 @@
+{
+  "logged_out": "Sessão encerrada com sucesso.",
+  "successful_service": "Serviço concluído com sucesso.",
+  "created": "Criado com sucesso.",
+  "updated": "Atualizado com sucesso.",
+  "deleted": "Excluído com sucesso.",
+  "found": "Informações obtidas com sucesso.",
+  "retrieved": "Mensagens carregadas com sucesso.",
+  "deactivate": "Desativado com sucesso.",
+  "user_does_not_register": "Não foi possível registrar o usuário.",
+  "business_does_not_register": "A empresa não pode adicionar o novo usuário.",
+  "the_password_used_before": "A senha informada já foi utilizada anteriormente.",
+  "error_when_returning_ai_result": "Erro ao retornar a resposta da inteligência artificial.",
+  "ai_rate_limit_exceeded": "O assistente atingiu temporariamente o limite de consultas. Tente novamente em um minuto.",
+  "it_was_cloned_successfully": "Clonado com sucesso.",
+  "unpublished_content": "Não há conteúdo publicado para gerar o PDF."
+}

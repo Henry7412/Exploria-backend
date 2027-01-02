@@ -27,6 +27,7 @@ export interface ChatRecord {
   deviceId?: string;
   user: boolean;
   current?: boolean;
+  active?: boolean;
   businessPath?: string | null;
   createdById: string | null;
   medicalConsiderations: string;
@@ -35,6 +36,17 @@ export interface ChatRecord {
   funFact: string;
   perspectives: ProfessionalViewEnum[];
   voiceTones: VoiceToneEnum[];
+  createdAt?: Date;
+  updatedAt?: Date | null;
+}
+
+export interface ChatSummaryRecord {
+  _id: string;
+  title: string;
+  lastMessagePreview: string;
+  messageCount: number;
+  lastActivityAt: Date;
+  createdAt: Date;
 }
 
 export interface ChatMessageRecord {

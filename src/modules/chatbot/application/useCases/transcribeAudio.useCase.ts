@@ -41,9 +41,7 @@ export class TranscribeAudioUseCase {
     if (this.capabilities) {
       const caps = await this.capabilities.execute(actor.id);
       if (!caps.canUseVoice) {
-        throw new ChatValidationError(
-          'El modo de voz está disponible desde el Plan Semanal. Mejora tu plan para usarlo.',
-        );
+        throw new ChatValidationError('validation.voice_requires_weekly_plan');
       }
     }
 
@@ -55,9 +53,7 @@ export class TranscribeAudioUseCase {
       transcriptionCost,
     );
     if (!hasCredits) {
-      throw new ChatValidationError(
-        'No tienes créditos suficientes para usar el modo de voz.',
-      );
+      throw new ChatValidationError('validation.insufficient_credits_voice');
     }
 
     let transcript: string;
@@ -67,13 +63,13 @@ export class TranscribeAudioUseCase {
       const msg =
         error instanceof Error
           ? error.message
-          : 'No se pudo transcribir el audio.';
+          : 'validation.audio_transcription_failed';
       throw new ChatValidationError(msg);
     }
 
     const cleanedTranscript = transcript.trim();
     if (!cleanedTranscript) {
-      throw new ChatValidationError('No se detectó voz clara en el audio.');
+      throw new ChatValidationError('validation.audio_no_speech');
     }
 
     await this.credits.consumeCreditDynamic(

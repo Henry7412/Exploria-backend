@@ -2,6 +2,7 @@ import {
   BadRequestException,
   Body,
   Controller,
+  Get,
   Post,
   Put,
   Req,
@@ -10,8 +11,11 @@ import {
 } from '@nestjs/common';
 import { I18nService } from 'nestjs-i18n';
 
+import { GetMyRouteUseCase } from '@/modules/users/application/useCases/getMyRoute.useCase';
+import { SaveMyRouteUseCase } from '@/modules/users/application/useCases/saveMyRoute.useCase';
 import { UpdateProfileUseCase } from '@/modules/users/application/useCases/updateProfile.useCase';
 import { UploadUserPictureUseCase } from '@/modules/users/application/useCases/uploadUserPicture.useCase';
+import { SaveMyRouteDto } from '@/modules/users/infrastructure/http/dto/myRoute.dto';
 import { UpdateProfileDto } from '@/modules/users/infrastructure/http/dto/updateProfile.dto';
 import { UserPictureDto } from '@/modules/users/infrastructure/http/dto/userPicture.dto';
 import { AuthDto } from '@/Shared/Infrastructure/Common/Dto/Auth.dto';
@@ -32,8 +36,31 @@ export class UsersController {
   constructor(
     private readonly updateProfile: UpdateProfileUseCase,
     private readonly uploadUserPicture: UploadUserPictureUseCase,
+    private readonly getMyRoute: GetMyRouteUseCase,
+    private readonly saveMyRoute: SaveMyRouteUseCase,
     private readonly i18n: I18nService,
   ) {}
+
+  @UseGuards(JwtAuthGuard)
+  @Get('user/my-route')
+  async myRoute(@GetAuth() auth: AuthDto) {
+    const response = await this.getMyRoute.execute(String(auth._id));
+    return successResponse(this.i18n, 'message.found', response);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Put('user/my-route')
+  async updateMyRoute(@GetAuth() auth: AuthDto, @Body() body: SaveMyRouteDto) {
+    const normalizedItems = body.items.map((item) => ({
+      ...item,
+      addedAt: item.addedAt ?? Date.now(),
+    }));
+    const response = await this.saveMyRoute.execute(
+      String(auth._id),
+      normalizedItems,
+    );
+    return successResponse(this.i18n, 'message.updated', response);
+  }
 
   @UseGuards(JwtAuthGuard)
   @Put('user-profile/update')

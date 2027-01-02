@@ -17,7 +17,10 @@ export class CreateNewChatUseCase {
     actor: ChatActor | null,
     deviceId: string,
   ): Promise<{ chat: { _id: string } }> {
-    const currentChat = await this.chats.findCurrentChat(deviceId);
+    const currentChat = await this.chats.findCurrentChat(
+      deviceId,
+      actor?.id ?? null,
+    );
     if (currentChat) {
       await this.chats.setCurrentFalse(currentChat.id);
     }

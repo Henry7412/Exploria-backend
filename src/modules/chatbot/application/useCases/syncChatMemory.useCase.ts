@@ -2,7 +2,9 @@ import { Inject, Injectable } from '@nestjs/common';
 
 import { ChatActor } from '@/modules/chatbot/domain/chatTypes';
 import {
+  ChatForbiddenError,
   ChatResultsNotFoundError,
+  ChatUnauthenticatedError,
   ChatUserNotFoundError,
 } from '@/modules/chatbot/domain/errors/chatbot.errors';
 import {
@@ -29,10 +31,18 @@ export class SyncChatMemoryUseCase {
     chatId: string,
     input: UpdateChatMemoryInput,
   ) {
+    if (!actor?.id) {
+      throw new ChatUnauthenticatedError();
+    }
+
     const chat = await this.chats.findChatById(chatId);
     if (!chat) throw new ChatResultsNotFoundError();
 
-    if (input.user === true && actor?.id) {
+    if (!chat.createdById || chat.createdById !== actor.id) {
+      throw new ChatForbiddenError();
+    }
+
+    if (input.user === true) {
       const updated = await this.users.updateChatPreferences(actor.id, {
         jobTitle: input.jobTitle,
         favoriteFoods: input.favoriteFoods,

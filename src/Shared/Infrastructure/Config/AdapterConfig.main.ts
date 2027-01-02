@@ -4,6 +4,7 @@ import { ValidationPipe, VersioningType } from '@nestjs/common';
 import { HttpAdapterHost } from '@nestjs/core';
 
 import compress from '@fastify/compress';
+import cookie from '@fastify/cookie';
 import helmet from '@fastify/helmet';
 import multipart from '@fastify/multipart';
 import rateLimit from '@fastify/rate-limit';
@@ -111,6 +112,8 @@ export async function AdapterConfigMain(
     credentials: true,
     maxAge: 86400,
   });
+
+  await app.register(cookie);
 
   await app.register(compress, {
     brotliOptions: {

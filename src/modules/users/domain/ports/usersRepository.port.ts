@@ -5,6 +5,7 @@ import {
   UpdateUserProfileInput,
   UserEntity,
 } from '@/modules/users/domain/entities/user.entity';
+import { SavedRouteItemRecord } from '@/modules/users/domain/entities/savedRoute.types';
 import { UserRoleEnum } from '@/Shared/Domain/Enums/userRole.enum';
 
 export const USERS_REPOSITORY = Symbol('USERS_REPOSITORY');
@@ -57,4 +58,9 @@ export interface UsersRepositoryPort {
   ): Promise<PagedAdminUsers>;
   updateRole?(userId: string, role: UserRoleEnum): Promise<boolean>;
   updateActive?(userId: string, active: boolean): Promise<boolean>;
+  getSavedRoute?(userId: string): Promise<SavedRouteItemRecord[]>;
+  replaceSavedRoute?(
+    userId: string,
+    items: SavedRouteItemRecord[],
+  ): Promise<SavedRouteItemRecord[] | null>;
 }

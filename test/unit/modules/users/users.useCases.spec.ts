@@ -1,8 +1,11 @@
+import { GetMyRouteUseCase } from '@/modules/users/application/useCases/getMyRoute.useCase';
 import { ListUsersAdminUseCase } from '@/modules/users/application/useCases/listUsersAdmin.useCase';
+import { SaveMyRouteUseCase } from '@/modules/users/application/useCases/saveMyRoute.useCase';
 import { UpdateProfileUseCase } from '@/modules/users/application/useCases/updateProfile.useCase';
 import { UpdateUserRoleUseCase } from '@/modules/users/application/useCases/updateUserRole.useCase';
 import { UpdateUserStatusUseCase } from '@/modules/users/application/useCases/updateUserStatus.useCase';
 import { UploadUserPictureUseCase } from '@/modules/users/application/useCases/uploadUserPicture.useCase';
+import { SavedRouteItemRecord } from '@/modules/users/domain/entities/savedRoute.types';
 import {
   AssignUserPlanInput,
   CreateUserInput,
@@ -30,6 +33,7 @@ class InMemoryUsersRepository implements UsersRepositoryPort {
   lastRoleUpdate: { userId: string; role: UserRoleEnum } | null = null;
   lastActiveUpdate: { userId: string; active: boolean } | null = null;
   rows: AdminUserRowView[] = [];
+  routesByUser = new Map<string, SavedRouteItemRecord[]>();
 
   findActiveById(): Promise<UserEntity | null> {
     return Promise.resolve(null);
@@ -116,6 +120,17 @@ class InMemoryUsersRepository implements UsersRepositoryPort {
     this.lastActiveUpdate = { userId, active };
     return Promise.resolve(true);
   }
+  getSavedRoute(userId: string): Promise<SavedRouteItemRecord[]> {
+    return Promise.resolve(this.routesByUser.get(userId) ?? []);
+  }
+  replaceSavedRoute(
+    userId: string,
+    items: SavedRouteItemRecord[],
+  ): Promise<SavedRouteItemRecord[] | null> {
+    if (userId === 'missing') return Promise.resolve(null);
+    this.routesByUser.set(userId, items);
+    return Promise.resolve(items);
+  }
 }
 
 class FakePictureStorage implements UserPictureStoragePort {
@@ -201,5 +216,36 @@ describe('users use cases', () => {
     ).rejects.toBeInstanceOf(UserAdminValidationError);
     await statusUseCase.execute('u2', false, 'u1');
     expect(repo.lastActiveUpdate).toEqual({ userId: 'u2', active: false });
+  });
+
+  it('guarda y aísla Mi Ruta por usuario sin mezclar datos entre cuentas', async () => {
+    const repo = new InMemoryUsersRepository();
+    const getRoute = new GetMyRouteUseCase(repo);
+    const saveRoute = new SaveMyRouteUseCase(repo);
+
+    const stopA: SavedRouteItemRecord = {
+      id: 'destination:huaca-pucllana',
+      slug: 'huaca-pucllana',
+      kind: 'destination',
+      title: 'Huaca Pucllana',
+      subtitle: 'Pirámide preinca',
+      meta: 'Miraflores',
+      image: '/assets/Destinos/Huaca.jpg',
+      prompt: 'Cuéntame sobre Huaca Pucllana',
+      addedAt: 1000,
+    };
+
+    // Guarda duplicado y verifica deduplicación
+    const saved = await saveRoute.execute('user-a', [stopA, stopA]);
+    expect(saved.items).toHaveLength(1);
+
+    // Usuario A ve su ruta; Usuario B ve lista vacía
+    expect((await getRoute.execute('user-a')).items).toHaveLength(1);
+    expect((await getRoute.execute('user-b')).items).toHaveLength(0);
+
+    // Usuario inexistente lanza UserNotFoundError
+    await expect(saveRoute.execute('missing', [stopA])).rejects.toBeInstanceOf(
+      UserNotFoundError,
+    );
   });
 });

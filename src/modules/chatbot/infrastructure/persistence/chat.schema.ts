@@ -65,3 +65,4 @@ export class Chat {
 
 export const ChatSchema = SchemaFactory.createForClass(Chat);
 ChatSchema.index({ deviceId: 1, 'createdBy._id': 1, createdAt: -1 });
+ChatSchema.index({ 'createdBy._id': 1, active: 1, updatedAt: -1 });

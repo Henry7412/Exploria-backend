@@ -5,6 +5,7 @@ import { LanguagesEnum } from '@/Shared/Infrastructure/Common/Enum/Languages.enu
 import { ProfessionalViewEnum } from '@/Shared/Infrastructure/Common/Enum/ProfessionalView.enum';
 import { VoiceToneEnum } from '@/Shared/Infrastructure/Common/Enum/VoiceTone.enum';
 import { UserRoleEnum } from '@/Shared/Domain/Enums/userRole.enum';
+import { SavedRouteItemRecord } from '@/modules/users/domain/entities/savedRoute.types';
 
 export type User = HydratedDocument<UserDocument>;
 
@@ -115,6 +116,9 @@ export class UserDocument {
 
   @Prop({ type: [String], enum: ProfessionalViewEnum, default: [] })
   perspectives: ProfessionalViewEnum[];
+
+  @Prop({ type: [Object], default: [] })
+  savedRoute: SavedRouteItemRecord[];
 
   @Prop({ type: String, enum: UserRoleEnum, default: UserRoleEnum.USER })
   role: UserRoleEnum;

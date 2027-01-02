@@ -1,4 +1,7 @@
-import { sanitizeMultipartBody, sanitizeObject } from './AdapterConfig.main';
+import {
+  sanitizeMultipartBody,
+  sanitizeObject,
+} from '@/Shared/Infrastructure/Config/AdapterConfig.main';
 
 describe('AdapterConfig sanitization', () => {
   it('sanitizes multipart fields in place without overflowing circular .fields or breaking file toBuffer()', async () => {

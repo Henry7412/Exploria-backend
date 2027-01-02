@@ -1,0 +1,17 @@
+{
+  "languages": {
+    "ES": "Español",
+    "EN": "Inglés",
+    "PT": "Portugués",
+    "FR": "Francés"
+  },
+  "professionalView": {
+    "LOCAL_GUIDE": "Guía local",
+    "SCIENTIST": "Científico",
+    "FOOD_CRITIC": "Gastronómico",
+    "HISTORIAN": "Histórico / cultural",
+    "ENVIRONMENTALIST": "Ambientalista",
+    "RELIGIOUS_SCHOLAR": "Religioso",
+    "TRAVEL_BLOGGER": "Aventura / viajero"
+  }
+}
