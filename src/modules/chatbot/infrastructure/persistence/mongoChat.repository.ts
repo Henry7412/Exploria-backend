@@ -126,9 +126,25 @@ export class MongoChatRepository implements ChatRepositoryPort {
     return doc ? toChatRecord(doc) : null;
   }
 
-  async findCurrentChat(deviceId: string): Promise<ChatRecord | null> {
+  async findCurrentChat(
+    deviceId: string,
+    userId?: string | null,
+  ): Promise<ChatRecord | null> {
+    const filter: Record<string, unknown> = userId
+      ? {
+          'createdBy._id': userId,
+          current: true,
+          active: { $ne: false },
+        }
+      : {
+          deviceId,
+          'createdBy._id': null,
+          current: true,
+          active: { $ne: false },
+        };
+
     const doc = await this.chatModel
-      .findOne({ deviceId, current: true, active: { $ne: false } })
+      .findOne(filter)
       .sort({ updatedAt: -1, createdAt: -1 })
       .lean<ChatLean>()
       .exec();

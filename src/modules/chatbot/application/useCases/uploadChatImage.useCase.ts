@@ -5,6 +5,8 @@ import {
   UploadedChatImage,
 } from '@/modules/chatbot/domain/chatTypes';
 import {
+  ChatForbiddenError,
+  ChatNotFoundError,
   ChatUnauthenticatedError,
   ChatValidationError,
 } from '@/modules/chatbot/domain/errors/chatbot.errors';
@@ -13,6 +15,10 @@ import {
   ChatImageFileInput,
   ChatImageStoragePort,
 } from '@/modules/chatbot/domain/ports/chatImageStorage.port';
+import {
+  CHAT_REPOSITORY,
+  ChatRepositoryPort,
+} from '@/modules/chatbot/domain/ports/chatRepository.port';
 import { GetUserCapabilitiesUseCase } from '@/modules/subscriptions/application/useCases/getUserCapabilities.useCase';
 
 @Injectable()
@@ -22,6 +28,9 @@ export class UploadChatImageUseCase {
     private readonly storage: ChatImageStoragePort,
     @Optional()
     private readonly capabilities?: GetUserCapabilitiesUseCase,
+    @Optional()
+    @Inject(CHAT_REPOSITORY)
+    private readonly chats?: ChatRepositoryPort,
   ) {}
 
   async execute(
@@ -30,6 +39,14 @@ export class UploadChatImageUseCase {
     file: ChatImageFileInput,
   ): Promise<UploadedChatImage | null> {
     if (!actor?.id) throw new ChatUnauthenticatedError();
+
+    if (this.chats) {
+      const chat = await this.chats.findChatById(chatId);
+      if (!chat) throw new ChatNotFoundError();
+      if (!chat.createdById || chat.createdById !== actor.id) {
+        throw new ChatForbiddenError();
+      }
+    }
 
     if (this.capabilities) {
       const caps = await this.capabilities.execute(actor.id);

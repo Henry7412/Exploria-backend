@@ -172,7 +172,11 @@ export class ChatGeminiCompletionUtils {
       this.getEnv('GEMINI_FALLBACK_MODELS', '').trim() ||
       this.getEnv('GEMINI_FALLBACK_MODEL', '').trim();
 
-    const defaults = ['gemini-3.1-flash-lite', 'gemini-flash-lite-latest'];
+    const defaults = [
+      'gemini-3.1-flash-lite',
+      'gemini-flash-lite-latest',
+      'gemini-2.5-flash-lite',
+    ];
     const candidates = rawList
       ? rawList
           .split(',')

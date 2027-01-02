@@ -24,7 +24,12 @@ export class UserInterceptor implements NestInterceptor {
   async intercept(context: ExecutionContext, next: CallHandler) {
     const request = context.switchToHttp().getRequest();
     const authHeader = request.headers['authorization'] as string | undefined;
-    const token = authHeader?.replace(/^Bearer\s+/i, '');
+    const bearerToken = authHeader?.replace(/^Bearer\s+/i, '');
+    const cookieToken =
+      typeof request.cookies?.exploria_access_token === 'string'
+        ? request.cookies.exploria_access_token
+        : undefined;
+    const token = bearerToken || cookieToken;
 
     if (!token) {
       return next.handle();

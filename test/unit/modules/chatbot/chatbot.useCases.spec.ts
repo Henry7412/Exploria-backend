@@ -9,6 +9,7 @@ import { ListUserChatsUseCase } from '@/modules/chatbot/application/useCases/lis
 import { SendChatMessageUseCase } from '@/modules/chatbot/application/useCases/sendChatMessage.useCase';
 import { SyncChatMemoryUseCase } from '@/modules/chatbot/application/useCases/syncChatMemory.useCase';
 import { TranscribeAudioUseCase } from '@/modules/chatbot/application/useCases/transcribeAudio.useCase';
+import { UploadChatImageUseCase } from '@/modules/chatbot/application/useCases/uploadChatImage.useCase';
 import {
   buildChatSystemPrompt,
   getDefaultImagePrompt,
@@ -69,9 +70,14 @@ class InMemoryChats implements ChatRepositoryPort {
       )[0];
     return Promise.resolve(found ?? null);
   }
-  findCurrentChat(deviceId: string) {
+  findCurrentChat(deviceId: string, userId?: string | null) {
     const found = [...this.chats.values()].find(
-      (c) => c.deviceId === deviceId && c.current && c.active !== false,
+      (c) =>
+        c.current &&
+        c.active !== false &&
+        (userId
+          ? c.createdById === userId
+          : c.deviceId === deviceId && c.createdById === null),
     );
     return Promise.resolve(found ?? null);
   }
@@ -1036,5 +1042,140 @@ describe('chatbot use cases', () => {
         favoriteFoods: 'Ceviche',
       }),
     );
+  });
+
+  it('no consume oportunidades gratuitas de invitado ni guarda el turno cuando Gemini falla (503 / isError)', async () => {
+    const chats = new InMemoryChats();
+    const chat = await chats.createChat(null, 'guest-dev-1');
+    const metricSpy = jest.fn().mockResolvedValue(undefined);
+    const consumeSpy = jest.fn();
+
+    const send = new SendChatMessageUseCase(
+      chats,
+      { create: metricSpy } as unknown as ChatMetricsRepositoryPort,
+      {
+        analyzeToxicity: () => Promise.resolve(0),
+        completeChat: () =>
+          Promise.resolve({
+            content: 'Error temporal de IA',
+            safetyToxicityScore: 0,
+            modelUsed: 'gemini-3.5-flash-lite',
+            isError: true,
+            isRateLimited: false,
+          }),
+        recommendTravelHighlights: () => Promise.resolve(null),
+      },
+      {} as ChatImageStoragePort,
+      {
+        hasAvailableCredits: () => Promise.resolve(true),
+        consumeCreditDynamic: consumeSpy,
+      } as unknown as CreditsRepositoryPort,
+      chatConfig,
+      { search: () => Promise.resolve([]) } as unknown as RagQueryUseCase,
+    );
+
+    const res = await send.execute(null, {
+      chatId: chat.id,
+      deviceId: 'guest-dev-1',
+      value: '¿Qué hacer en Barranco?',
+    });
+
+    expect(res._id).toBeNull();
+    expect(res.value).toBe('Error temporal de IA');
+    expect(consumeSpy).not.toHaveBeenCalled();
+    // Cero mensajes guardados: el invitado conserva sus 3 oportunidades gratuitas intactas
+    expect(await chats.getRecentMessages(chat.id, 10)).toHaveLength(0);
+    // La métrica sí queda registrada como error para observabilidad del panel Admin
+    expect(metricSpy).toHaveBeenCalledWith(
+      expect.objectContaining({ resolved: false, errorCode: 'AI_ERROR' }),
+    );
+  });
+
+  it('garantiza aislamiento estricto entre usuarios e invitados en mensajes, envío, preferencias e imágenes', async () => {
+    const chats = new InMemoryChats();
+    const userAChat = await chats.createChat(actor, 'shared-device');
+    const guestAChat = await chats.createChat(null, 'guest-device-a');
+    const userB: ChatActor = { id: 'u2', names: 'Luis', lastNames: 'Paz' };
+
+    const getMessages = new GetChatMessagesUseCase(chats);
+    const send = new SendChatMessageUseCase(
+      chats,
+      {
+        create: () => Promise.resolve(),
+      } as unknown as ChatMetricsRepositoryPort,
+      {
+        analyzeToxicity: () => Promise.resolve(0),
+        completeChat: () =>
+          Promise.resolve({
+            content: { value: 'OK', actions: [] },
+            safetyToxicityScore: 0,
+            modelUsed: 'gemini-3.5-flash-lite',
+            isError: false,
+            isRateLimited: false,
+          }),
+        recommendTravelHighlights: () => Promise.resolve(null),
+      },
+      {} as ChatImageStoragePort,
+      {
+        hasAvailableCredits: () => Promise.resolve(true),
+        consumeCreditDynamic: () => Promise.resolve({} as CreditEntity),
+      } as unknown as CreditsRepositoryPort,
+      chatConfig,
+      { search: () => Promise.resolve([]) } as unknown as RagQueryUseCase,
+    );
+    const uploadImg = new UploadChatImageUseCase(
+      { uploadChatImage: jest.fn() },
+      undefined,
+      chats,
+    );
+
+    // Un invitado NO puede leer ni escribir en el chat de Usuario A
+    await expect(
+      getMessages.execute(null, userAChat.id, 1, 10, 'shared-device'),
+    ).rejects.toBeInstanceOf(ChatForbiddenError);
+    await expect(
+      send.execute(null, {
+        chatId: userAChat.id,
+        deviceId: 'shared-device',
+        value: 'Intento intruso',
+      }),
+    ).rejects.toBeInstanceOf(ChatForbiddenError);
+
+    // Usuario B NO puede leer, escribir ni subir imágenes en el chat de Usuario A
+    await expect(
+      getMessages.execute(userB, userAChat.id, 1, 10, 'shared-device'),
+    ).rejects.toBeInstanceOf(ChatForbiddenError);
+    await expect(
+      uploadImg.execute(userB, userAChat.id, {
+        mimetype: 'image/png',
+        size: 100,
+        buffer: Buffer.from('x'),
+      }),
+    ).rejects.toBeInstanceOf(ChatForbiddenError);
+
+    // Usuario A NO puede acceder a un chat de invitado ni Invitado B al de Invitado A
+    await expect(
+      getMessages.execute(actor, guestAChat.id, 1, 10, 'guest-device-a'),
+    ).rejects.toBeInstanceOf(ChatForbiddenError);
+    await expect(
+      getMessages.execute(null, guestAChat.id, 1, 10, 'guest-device-b'),
+    ).rejects.toBeInstanceOf(ChatForbiddenError);
+    await expect(
+      send.execute(null, {
+        chatId: guestAChat.id,
+        deviceId: 'guest-device-b',
+        value: 'Otro invitado',
+      }),
+    ).rejects.toBeInstanceOf(ChatForbiddenError);
+
+    // Invitado A con su propio deviceId SÍ puede leer su chat
+    const guestOk = await getMessages.execute(
+      null,
+      guestAChat.id,
+      1,
+      10,
+      'guest-device-a',
+    );
+    expect(guestOk.items).toEqual([]);
   });
 });

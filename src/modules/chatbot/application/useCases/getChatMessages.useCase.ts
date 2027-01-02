@@ -1,10 +1,8 @@
 import { Inject, Injectable } from '@nestjs/common';
 
+import { assertChatAccess } from '@/modules/chatbot/domain/chatOwnershipPolicy';
 import { ChatActor } from '@/modules/chatbot/domain/chatTypes';
-import {
-  ChatForbiddenError,
-  ChatResultsNotFoundError,
-} from '@/modules/chatbot/domain/errors/chatbot.errors';
+import { ChatResultsNotFoundError } from '@/modules/chatbot/domain/errors/chatbot.errors';
 import {
   CHAT_REPOSITORY,
   ChatRepositoryPort,
@@ -22,13 +20,12 @@ export class GetChatMessagesUseCase {
     chatId: string,
     page: number,
     pageSize: number,
+    deviceId?: string | null,
   ) {
     const chat = await this.chats.findChatById(chatId);
     if (!chat) throw new ChatResultsNotFoundError();
 
-    if (chat.createdById && (!actor?.id || chat.createdById !== actor.id)) {
-      throw new ChatForbiddenError();
-    }
+    assertChatAccess(chat, actor, deviceId);
 
     const { messages, total } = await this.chats.findMessagesPaginated(
       chat.id,

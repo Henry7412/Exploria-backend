@@ -1,5 +1,6 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 
+import { assertChatAccess } from '@/modules/chatbot/domain/chatOwnershipPolicy';
 import {
   formatConversationHistory,
   hasUserPreferences,
@@ -11,7 +12,6 @@ import {
   UserProfileSnapshot,
 } from '@/modules/chatbot/domain/chatTypes';
 import {
-  ChatForbiddenError,
   ChatNotFoundError,
   ChatResultsNotFoundError,
 } from '@/modules/chatbot/domain/errors/chatbot.errors';
@@ -99,9 +99,7 @@ export class GenerateRecommendationUseCase {
       chat = await this.chats.findChatById(input.chatId);
       if (!chat) throw new ChatNotFoundError();
 
-      if (actor?.id && chat.createdById !== actor.id) {
-        throw new ChatForbiddenError();
-      }
+      assertChatAccess(chat, actor, input.deviceId);
     }
 
     const shouldChargeUser = Boolean(actor?.id && !chat?.businessPath);

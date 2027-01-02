@@ -188,13 +188,14 @@ export class ChatBotController {
   async messages(
     @GetAuth() auth: AuthDto,
     @Param() { chatId }: ChatIdParamDto,
-    @Query() { page, pageSize }: ChatPaginationQueryDto,
+    @Query() { page, pageSize, deviceId }: ChatPaginationQueryDto,
   ) {
     const response = await this.getChatMessages.execute(
       toChatActor(auth),
       chatId,
       page,
       pageSize,
+      deviceId,
     );
     return successResponse(this.i18n, null, response);
   }

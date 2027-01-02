@@ -43,7 +43,10 @@ export interface ChatRepositoryPort {
     userId: string | null;
     deviceId: string;
   }): Promise<ChatRecord | null>;
-  findCurrentChat(deviceId: string): Promise<ChatRecord | null>;
+  findCurrentChat(
+    deviceId: string,
+    userId?: string | null,
+  ): Promise<ChatRecord | null>;
   findChatById(chatId: string): Promise<ChatRecord | null>;
   createChat(
     actor: ChatActor | null,

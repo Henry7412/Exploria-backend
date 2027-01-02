@@ -1,5 +1,6 @@
 import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 
+import { assertChatAccess } from '@/modules/chatbot/domain/chatOwnershipPolicy';
 import {
   buildChatSystemPrompt,
   buildPreferencesPromptSection,
@@ -14,7 +15,6 @@ import {
   UserProfileSnapshot,
 } from '@/modules/chatbot/domain/chatTypes';
 import {
-  ChatForbiddenError,
   ChatNotFoundError,
   ChatUnauthenticatedError,
   ChatValidationError,
@@ -163,9 +163,7 @@ export class SendChatMessageUseCase {
       const chat = await this.chats.findChatById(input.chatId);
       if (!chat) throw new ChatNotFoundError();
 
-      if (actor?.id && chat.createdById !== actor.id) {
-        throw new ChatForbiddenError();
-      }
+      assertChatAccess(chat, actor, deviceId);
 
       toxicity = text ? await this.ai.analyzeToxicity(text) : 0;
       if ((toxicity ?? 0) > 0.7) {
@@ -263,35 +261,10 @@ export class SendChatMessageUseCase {
         }
       }
 
-      await this.chats.saveMessage({
-        chatId: chat.id,
-        role: 'user',
-        value:
-          savedImages.length > 0
-            ? {
-                text,
-                image: savedImages[0],
-                images: savedImages,
-              }
-            : text,
-        toxicity: toxicity ?? 0,
-        createdBy,
-        deviceId,
-        createdAt: new Date(),
-      });
-
-      if (text) {
-        await this.chats.updateChatNameIfEmpty(chat.id, text);
-      }
-
-      const history = await this.chats.getRecentMessages(
+      const historyWithoutLastUser = await this.chats.getRecentMessages(
         chat.id,
         this.chatConfig.historyLimit,
       );
-      const historyWithoutLastUser =
-        history.length && history[history.length - 1]?.role === 'user'
-          ? history.slice(0, -1)
-          : history;
 
       const ragHits =
         !isWhatsApp && text ? await this.ragQuery.search(text, 4) : [];
@@ -373,10 +346,43 @@ export class SendChatMessageUseCase {
         this.chatConfig.geminiModel,
       );
 
+      // Si la IA falló (ej. 503 UNAVAILABLE o 429), no guardamos el turno ni consumimos
+      // créditos ni oportunidades gratuitas de invitado; la métrica igual registra el fallo.
+      if (!resolved) {
+        return {
+          _id: null,
+          role: 'model',
+          value: completion.content,
+          actions: [],
+          createdAt: new Date(),
+        };
+      }
+
+      await this.chats.saveMessage({
+        chatId: chat.id,
+        role: 'user',
+        value:
+          savedImages.length > 0
+            ? {
+                text,
+                image: savedImages[0],
+                images: savedImages,
+              }
+            : text,
+        toxicity: toxicity ?? 0,
+        createdBy,
+        deviceId,
+        createdAt: new Date(),
+      });
+
+      if (text) {
+        await this.chats.updateChatNameIfEmpty(chat.id, text);
+      }
+
       // Solo se descuenta el crédito si la IA respondió sin error.
       let creditsCharged = 0;
       let remainingCredits: number | undefined;
-      if (actor?.id && resolved) {
+      if (actor?.id) {
         await this.credits.consumeCreditDynamic(
           {
             _id: actor.id,

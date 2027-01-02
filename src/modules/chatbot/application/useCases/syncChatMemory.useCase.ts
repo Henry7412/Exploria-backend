@@ -38,7 +38,7 @@ export class SyncChatMemoryUseCase {
     const chat = await this.chats.findChatById(chatId);
     if (!chat) throw new ChatResultsNotFoundError();
 
-    if (chat.createdById && chat.createdById !== actor.id) {
+    if (!chat.createdById || chat.createdById !== actor.id) {
       throw new ChatForbiddenError();
     }
 
